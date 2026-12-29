@@ -24,7 +24,7 @@ export function App({ scoreSurface, studio, transport }: AppProps) {
       <main>
         <h1>吉他練習曲產生器</h1>
         <div className="workspace">
-          <SettingsPanel initial={DEFAULT_SETTINGS} onGenerate={(settings) => studio.generate(settings)} />
+          <SettingsPanel initial={DEFAULT_SETTINGS} onGenerate={(settings, seed) => studio.generate(settings, seed)} />
           <div>
             {exercise && <h2>{describeExercise(exercise.request)}</h2>}
             {problem && <p role="alert">無法產生練習曲：{problem}</p>}

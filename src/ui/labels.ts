@@ -5,6 +5,13 @@ export const LEVEL_LABELS: Record<LevelId, string> = { beginner: '初階', inter
 export const barCountLabel = (barCount: number) => `${barCount} 小節`;
 export const tempoLabel = (tempo: number) => `${tempo} BPM`;
 
-/** 目前這首曲子的設定，例如「流行・初階・G 大調・80 BPM・4 小節」。 */
-export const describeExercise = ({ genre, level, key, tempo, barCount }: ExerciseRequest) =>
-  [GENRE_LABELS[genre], LEVEL_LABELS[level], `${key} 大調`, tempoLabel(tempo), barCountLabel(barCount)].join('・');
+/** 目前這首曲子的設定，例如「流行・初階・G 大調・80 BPM・4 小節・編號 77」。 */
+export const describeExercise = ({ genre, level, key, tempo, barCount, seed }: ExerciseRequest) =>
+  [
+    GENRE_LABELS[genre],
+    LEVEL_LABELS[level],
+    `${key} 大調`,
+    tempoLabel(tempo),
+    barCountLabel(barCount),
+    `編號 ${seed}`,
+  ].join('・');

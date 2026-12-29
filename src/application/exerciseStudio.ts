@@ -16,6 +16,16 @@ export const DEFAULT_SETTINGS: ExerciseSettings = {
 };
 /** 預設曲固定用這個 seed，每次開啟網站都是同一首。 */
 export const DEFAULT_SEED = 77;
+/** 曲子編號就是 seed，由 0 到這個值；五位數以內方便抄寫。 */
+export const MAX_SEED = 99_999;
+
+/** 讀取使用者輸入的曲子編號，也接受全形數字；不合法時回傳 null。 */
+export function parseSeed(text: string): number | null {
+  const digits = text.normalize('NFKC').trim();
+  if (!/^\d+$/.test(digits)) return null;
+  const seed = Number(digits);
+  return seed <= MAX_SEED ? seed : null;
+}
 
 export interface StudioState {
   exercise: Exercise | null;
@@ -36,8 +46,9 @@ export class ExerciseStudio {
     this.#generate(DEFAULT_SETTINGS, DEFAULT_SEED);
   }
 
-  generate(settings: ExerciseSettings): void {
-    this.#generate(settings, this.#newSeed());
+  /** 沒指定編號時換一首新的；指定時，相同的設定與編號得到同一首。 */
+  generate(settings: ExerciseSettings, seed = this.#newSeed()): void {
+    this.#generate(settings, seed);
   }
 
   /** 狀態沒變時回傳同一個物件。 */

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Exercise } from '../domain/exercise';
-import { DEFAULT_SEED, DEFAULT_SETTINGS, ExerciseStudio } from './exerciseStudio';
+import { DEFAULT_SEED, DEFAULT_SETTINGS, ExerciseStudio, parseSeed } from './exerciseStudio';
 
 function setUp() {
   const shown: Exercise[] = [];
@@ -29,6 +29,16 @@ describe('ExerciseStudio', () => {
     expect(studio.getState().exercise).toBe(shown[2]);
   });
 
+  it('指定編號時，相同設定得到同一首', () => {
+    const { studio, shown } = setUp();
+    const settings = { ...DEFAULT_SETTINGS, key: 'A' };
+    studio.generate(settings);
+    studio.generate(settings);
+    studio.generate(settings, 100);
+    expect(shown[3]).toEqual(shown[1]);
+    expect(shown[3]).not.toEqual(shown[2]);
+  });
+
   it('無法產生時保留原本的譜並說明原因，下次成功後清除說明', () => {
     const { studio, shown } = setUp();
     studio.generate({ ...DEFAULT_SETTINGS, tempo: 200 });
@@ -48,5 +58,21 @@ describe('ExerciseStudio', () => {
     unsubscribe();
     studio.generate(DEFAULT_SETTINGS);
     expect(listener).toHaveBeenCalledOnce();
+  });
+});
+
+describe('parseSeed', () => {
+  it.each([
+    ['0', 0],
+    ['48213', 48213],
+    ['99999', 99999],
+    [' 77 ', 77],
+    ['４８２１３', 48213], // 中文輸入法的全形數字
+  ])('「%s」是編號 %d', (text, seed) => {
+    expect(parseSeed(text)).toBe(seed);
+  });
+
+  it.each(['', ' ', '100000', '-1', '1.5', '1e3', 'abc'])('「%s」不是編號', (text) => {
+    expect(parseSeed(text)).toBeNull();
   });
 });

@@ -41,4 +41,55 @@ describe('SettingsPanel', () => {
     submit();
     expect(onGenerate).toHaveBeenCalledExactlyOnceWith({ ...DEFAULT_SETTINGS, key: 'D', tempo: 65, barCount: 8 });
   });
+
+  it.each(['n', 'N'])('按 %s 以目前的設定產生新曲', (key) => {
+    const { onGenerate } = setUp();
+    fireEvent.click(screen.getByRole('radio', { name: 'D' }));
+    fireEvent.keyDown(document.body, { key });
+    expect(onGenerate).toHaveBeenCalledExactlyOnceWith({ ...DEFAULT_SETTINGS, key: 'D' });
+  });
+
+  describe('找回曲子', () => {
+    const seedField = () => screen.getByRole('textbox', { name: '曲子編號' });
+    const recall = (text: string) => {
+      fireEvent.change(seedField(), { target: { value: text } });
+      fireEvent.click(screen.getByRole('button', { name: '找回這首' }));
+    };
+
+    it('以目前的設定與輸入的編號產生', () => {
+      const { onGenerate } = setUp();
+      fireEvent.click(screen.getByRole('radio', { name: 'A' }));
+      recall('48213');
+      expect(onGenerate).toHaveBeenCalledExactlyOnceWith({ ...DEFAULT_SETTINGS, key: 'A' }, 48213);
+    });
+
+    it('編號不合法時說明範圍，不產生；改正後說明消失', () => {
+      const { onGenerate } = setUp();
+      recall('100000');
+      expect(onGenerate).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert').textContent).toContain('0–99999');
+      expect(seedField().getAttribute('aria-invalid')).toBe('true');
+      recall('99999');
+      expect(onGenerate).toHaveBeenCalledOnce();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('找回後離開編號欄位，快速鍵立刻可用；編號不合法時留在欄位', () => {
+      setUp();
+      const submitWith = (text: string) => {
+        seedField().focus();
+        fireEvent.change(seedField(), { target: { value: text } });
+        fireEvent.submit(seedField());
+        return document.activeElement;
+      };
+      expect(submitWith('abc')).toBe(seedField());
+      expect(submitWith('5')).toBe(document.body);
+    });
+
+    it('在編號欄位輸入時，N 不會產生新曲', () => {
+      const { onGenerate } = setUp();
+      fireEvent.keyDown(seedField(), { key: 'n' });
+      expect(onGenerate).not.toHaveBeenCalled();
+    });
+  });
 });
