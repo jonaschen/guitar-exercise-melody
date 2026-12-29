@@ -3,9 +3,30 @@ import { expect, test, type Page } from '@playwright/test';
 const score = (page: Page) => page.getByRole('region', { name: '樂譜' });
 const summary = (page: Page) => page.getByRole('heading', { level: 2 });
 const generate = (page: Page) => page.getByRole('button', { name: '產生練習曲' });
-/** 畫面上的整份樂譜。游標不是 SVG，不會影響比較。 */
+/**
+ * 畫面上的整份樂譜；還沒畫完時是 null。
+ *
+ * AlphaTab 把譜分成幾塊依序畫出，所以看得到和弦圖不代表畫完了。
+ * 每一塊都有圖，而且一路排到譜的底部，才算完成。
+ */
 const drawing = (page: Page) =>
-  score(page).locator('svg').evaluateAll((parts) => parts.map((part) => part.outerHTML).join(''));
+  score(page).evaluate((region) => {
+    const surface = region.querySelector<HTMLElement>('.at-surface');
+    // z-index 1 是譜的分塊，其餘是游標
+    const parts = [...(surface?.children ?? [])].filter((part) => getComputedStyle(part).zIndex === '1');
+    if (!surface || parts.length === 0 || !parts.every((part) => part.querySelector('svg'))) return null;
+    // 外框高度在排版完成時才定下來，上下留白相同
+    const frame = surface.getBoundingClientRect();
+    const boxes = parts.map((part) => part.getBoundingClientRect());
+    const above = Math.min(...boxes.map(({ top }) => top)) - frame.top;
+    const below = frame.bottom - Math.max(...boxes.map(({ bottom }) => bottom));
+    return Math.abs(above - below) < 1 ? parts.map((part) => part.innerHTML).join('') : null;
+  });
+
+async function finishedDrawing(page: Page): Promise<string> {
+  await expect.poll(() => drawing(page)).not.toBeNull();
+  return (await drawing(page))!;
+}
 
 test('開啟就有一首預設練習曲', async ({ page }) => {
   await page.goto('/');
@@ -16,7 +37,7 @@ test('開啟就有一首預設練習曲', async ({ page }) => {
 test('改變設定不會換譜，按「產生練習曲」才會', async ({ page }) => {
   await page.goto('/');
   await expect(score(page).getByText('Em', { exact: true }).first()).toBeVisible();
-  const before = await drawing(page);
+  const before = await finishedDrawing(page);
 
   await page.getByRole('radio', { name: 'A', exact: true }).check();
   await page.getByRole('radio', { name: '8 小節' }).check();
@@ -33,9 +54,9 @@ test('改變設定不會換譜，按「產生練習曲」才會', async ({ page 
 test('相同設定再按一次，會換一首', async ({ page }) => {
   await page.goto('/');
   await expect(score(page).getByText('Em', { exact: true }).first()).toBeVisible();
-  const before = await drawing(page);
+  const before = await finishedDrawing(page);
   await generate(page).click();
-  await expect.poll(() => drawing(page)).not.toBe(before);
+  await expect.poll(async () => [null, before].includes(await drawing(page))).toBe(false);
 });
 
 test('只用鍵盤就能改設定並產生', async ({ page }) => {
@@ -77,11 +98,11 @@ test('按 N 換一首；輸入原本的編號找回同一首', async ({ page }) 
   await page.keyboard.press('n');
   await expect(summary(page)).toContainText('D 大調');
   await expect(score(page).getByText('Em', { exact: true })).toHaveCount(0);
-  const wanted = await drawing(page);
+  const wanted = await finishedDrawing(page);
   const seed = /編號 (\d+)/.exec(await summary(page).innerText())![1]!;
 
   await page.keyboard.press('n');
-  await expect.poll(() => drawing(page)).not.toBe(wanted);
+  await expect.poll(async () => [null, wanted].includes(await drawing(page))).toBe(false);
 
   // 重新開啟網站後也找得回來
   await page.reload();
