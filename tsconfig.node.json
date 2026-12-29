@@ -1,0 +1,10 @@
+{
+  // 測試與工具設定：在 Node 執行
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"]
+  },
+  "include": ["*.config.ts", "tests", "e2e", "src/**/*.test.ts", "src/**/*.test.tsx"]
+}

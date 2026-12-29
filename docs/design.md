@@ -1,6 +1,6 @@
 # 吉他練習曲產生器：設計規劃
 
-- 狀態：設計階段，尚未開始寫程式
+- 狀態：開發中，進度見 [Product Backlog](backlog.md)
 - 日期：2026-12-29
 - 相關文件：[Product Backlog 與 Sprint 規劃](backlog.md)、[數拍練習的自我鍛鍊指引](../數拍練習.md)（以下簡稱「數拍指引」）
 
@@ -68,7 +68,7 @@
 | `src/practice/` | 節拍器模式、搖擺率、數拍字幕、升速計畫 | `domain` |
 | `src/application/` | 使用案例與 port 介面 | 以上三者 |
 | `src/adapters/alphatab/` | 轉成 AlphaTex、控制播放器、改寫 MIDI | `application`、`domain`、AlphaTab |
-| `src/ui/` | React 元件 | `application`、`domain` 的型別 |
+| `src/ui/` | React 元件 | `application`、`domain` 的型別、React |
 | `src/main.tsx` | 組裝物件，唯一知道所有實作的地方 | 全部 |
 
 `generation` 與 `practice` 互不依賴，所以換節拍器或搖擺設定不會動到曲子。
@@ -472,7 +472,9 @@ KickHit.4 SnareHit.4 KickHit.4 SnareHit.4 |
 | 音色檔 4.3 MB | 首次載入慢 | 顯示進度、由瀏覽器快取 |
 | 暫時不能用 TypeScript 7 | 日後需要升級 | 先用 6.0，等 `typescript-eslint` 支援後再升級 |
 
-授權：AlphaTab 為 MPL-2.0，預設音色檔為 GeneralUser GS License v2.0，Bravura 字型為 SIL OFL 1.1。網站需附上授權聲明，並列入 EN-01。
+授權：AlphaTab 為 MPL-2.0，預設音色檔為 GeneralUser GS License v2.0，Bravura 字型為 SIL OFL 1.1。授權聲明在網站頁尾。
+
+alphaTab 另外要求：譜面上的 alphaTab 標誌必須保持可見，移除、隱藏、遮住或裁切都要先取得[維護者許可](https://alphatab.net/docs/attribution)。譜面樣式與日後的列印、匯出都受這項限制。
 
 ## 12. 對 Gemini 建議的取捨
 

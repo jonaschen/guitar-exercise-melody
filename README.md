@@ -2,7 +2,7 @@
 
 選好曲風、程度與練習目標，立刻產生一首吉他練習曲，附五線譜、六線譜與和弦圖，並能播放、調速、循環，邊看譜邊練。
 
-> **目前狀態：設計完成，尚未開始寫程式，還沒有可以執行的版本。**
+> **目前狀態：開發中。網站骨架可以開啟，還不能產生練習曲。**
 > 進度以 [docs/backlog.md](docs/backlog.md) 為準。
 
 ## 預計功能
@@ -29,14 +29,30 @@
 | [數拍練習的自我鍛鍊指引](數拍練習.md) | 節拍器、搖擺率與數拍字幕功能的依據，也可以單獨閱讀 |
 | [CLAUDE.md](CLAUDE.md) | 給 Claude Code 的專案說明 |
 
+## 安裝與執行
+
+需要 Node 22.13 以上或 24，以及 Google Chrome（端對端測試用）。
+
+```bash
+npm ci
+npm run dev
+```
+
+| 指令 | 用途 |
+| --- | --- |
+| `npm run dev` | 開發伺服器，網址會顯示在畫面上 |
+| `npm run check` | 一次跑完型別檢查、lint、分層檢查、單元測試與端對端測試，和 CI 相同 |
+| `npm run test:watch` | 改檔案時自動重跑單元測試 |
+| `npm run build` | 建置到 `dist/`，可用 `npm run preview` 檢視 |
+
 ## 開發方式
 
 - **Scrum**：以可展示的成果劃分 Sprint。
 - **TDD**：先把驗收條件寫成會失敗的測試，再寫程式。
 - **SOLID**：核心邏輯不依賴 React 或 AlphaTab，分層規則由工具自動檢查。
 
-技術：React、TypeScript、Vite，樂譜顯示與播放使用 [AlphaTab](https://alphatab.net)。安裝與執行指令會在專案骨架（EN-01）完成後補上。
+技術：React、TypeScript、Vite，樂譜顯示與播放使用 [AlphaTab](https://alphatab.net)。
 
 ## 授權
 
-本專案尚未選定授權條款。預計使用的第三方元件各有授權，見[設計規劃第 11 節](docs/design.md#11-風險)。
+本專案尚未選定授權條款。第三方元件各有授權，列在網站頁尾的「第三方授權」，說明見[設計規劃第 11 節](docs/design.md#11-風險)。

@@ -1,7 +1,7 @@
 # 雲端 Claude Code 交接文件
 
 - 更新日期：2026-12-29
-- 接手起點：Sprint 0 的 EN-01，尚無任何程式碼
+- 接手起點：Sprint 0 的 EN-02，專案骨架（EN-01）已完成
 
 第 1 節給 Product Owner（你），第 2 節以後給接手的 Claude Code。
 
@@ -13,14 +13,14 @@
 
    ```text
    請先讀 CLAUDE.md 和 docs/cloud-handoff.md，再讀 docs/design.md 與 docs/backlog.md。
-   我已確認 backlog 的順序與驗收條件，請開始 Sprint 0 的 EN-01。
+   我已確認 backlog 的順序與驗收條件，請開始 Sprint 0 的 EN-02。
    依照 TDD 進行，只做這一個 Story。完成後推到分支，用繁體中文告訴我做了什麼、怎麼驗收。
    ```
 
    第二句代表你同意 [backlog](backlog.md) 的內容。還沒看過的話，請先看完再貼。
 
 4. 完成後在畫面的 **Changes** 卡片按 **Create PR**，CI 通過、你也驗收後再合併。
-5. 下一個 Story 開新的對話，把 `EN-01` 換成下一個編號。
+5. 下一個 Story 開新的對話，把 `EN-02` 換成下一個編號。
 
 **不需要上傳 skill。** 需要的規則都在 repo 裡，雲端會自動讀到。
 
@@ -32,7 +32,7 @@
 | --- | --- |
 | 設計規劃與 backlog | 完成，已 review 一輪 |
 | Product Owner 確認 backlog | 以第 1 節的開工訊息為準 |
-| 程式碼、CI、套件設定 | 都還沒有 |
+| 專案骨架、CI、套件設定 | EN-01 完成，指令見 [CLAUDE.md](../CLAUDE.md) |
 | AlphaTab 可行性 | Node 中已驗證；瀏覽器內尚未驗證 |
 
 已經決定、不需要再問的事：
@@ -59,7 +59,7 @@
 
 | 項目 | 說明 | 對本專案的影響 |
 | --- | --- | --- |
-| Node | 預設 22，另有 24 | 見下方「EN-01 注意事項」 |
+| Node | 預設 22，另有 24 | CI 使用 24；套件版本見下方「EN-01 注意事項」 |
 | 瀏覽器 | 內建 `/usr/bin/google-chrome` | Playwright 直接用它 |
 | 網路 | 預設可連 npm 與 GitHub；`cdn.playwright.dev`、`cdn.jsdelivr.net` 不在允許清單 | 不下載 Playwright 自帶的瀏覽器；查 AlphaTab 型別請看 `node_modules` |
 | GitHub | `gh pr`、`gh issue` 會被擋（403） | PR 由 Product Owner 按 **Create PR**；查詢用內建 GitHub 工具或 `gh api` |
@@ -104,8 +104,6 @@ git switch <分支名稱>
 npm ci
 npm run dev
 ```
-
-`npm run dev` 由 EN-01 建立，在那之前無法執行。
 
 ## 6. 容易踩錯的地方
 
