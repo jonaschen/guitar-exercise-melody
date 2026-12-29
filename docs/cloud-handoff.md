@@ -1,7 +1,7 @@
 # 雲端 Claude Code 交接文件
 
 - 更新日期：2026-12-29
-- 接手起點：Sprint 0 的 SP-01；EN-02 等 Product Owner 試聽
+- 接手起點：Sprint 0 的 SP-02；EN-02 等 Product Owner 試聽
 
 第 1 節給 Product Owner（你），第 2 節以後給接手的 Claude Code。
 
@@ -13,14 +13,14 @@
 
    ```text
    請先讀 CLAUDE.md 和 docs/cloud-handoff.md，再讀 docs/design.md 與 docs/backlog.md。
-   我已確認 backlog 的順序與驗收條件，請開始 Sprint 0 的 SP-01。
+   我已確認 backlog 的順序與驗收條件，請開始 Sprint 0 的 SP-02。
    依照 TDD 進行，只做這一個 Story。完成後推到分支，用繁體中文告訴我做了什麼、怎麼驗收。
    ```
 
    第二句代表你同意 [backlog](backlog.md) 的內容。還沒看過的話，請先看完再貼。
 
 4. 完成後在畫面的 **Changes** 卡片按 **Create PR**，CI 通過、你也驗收後再合併。
-5. 下一個 Story 開新的對話，把 `SP-01` 換成下一個編號。
+5. 下一個 Story 開新的對話，把 `SP-02` 換成下一個編號。
 
 **不需要上傳 skill。** 需要的規則都在 repo 裡，雲端會自動讀到。
 
@@ -34,7 +34,7 @@
 | Product Owner 確認 backlog | 以第 1 節的開工訊息為準 |
 | 專案骨架、CI、套件設定 | EN-01 完成，指令見 [CLAUDE.md](../CLAUDE.md) |
 | 固定曲子顯示並播放 | EN-02 自動測試通過，等 Product Owner 試聽 |
-| AlphaTab 可行性 | 顯示、播放與游標已在瀏覽器驗證；其餘見 SP-01 至 SP-03 |
+| AlphaTab 可行性 | 顯示、播放與游標已在瀏覽器驗證；改寫節拍器已由 SP-01 確認；其餘見 SP-02、SP-03 |
 
 已經決定、不需要再問的事：
 
@@ -112,7 +112,7 @@ npm run dev
 
 **AlphaTab 官方文件說 MIDI 不含節拍器事件，1.10.0 實際上有。** 節拍器各種模式都靠改寫這些事件；如果全部刪光，它會自動補回整排節拍聲。
 
-下面的程式不需要瀏覽器就能重現，是 SP-01 契約測試的起點。在裝好 `@coderline/alphatab` 的目錄存成 `probe.mjs`，用 `node probe.mjs` 執行：
+完整的契約測試在 `src/adapters/alphatab/alphaTabBehavior.test.ts`。下面的程式不需要瀏覽器就能單獨重現這一點。在裝好 `@coderline/alphatab` 的目錄存成 `probe.mjs`，用 `node probe.mjs` 執行：
 
 ```js
 import fs from 'node:fs';
