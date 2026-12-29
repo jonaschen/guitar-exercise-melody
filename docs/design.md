@@ -84,7 +84,7 @@
 
 ```ts
 interface ScoreView {
-  show(exercise: Exercise, labels: CountLabel[] | null): Promise<void>;
+  show(exercise: Exercise, labels: CountLabel[] | null): void;
 }
 interface Transport {
   play(): void;
@@ -93,7 +93,8 @@ interface Transport {
   setSpeed(ratio: number): void;            // 1 = 原速
   setLoop(range: BarRange | null): void;
   setCountIn(enabled: boolean): void;
-  onStateChange(listener: (state: TransportState) => void): Unsubscribe; // 含音色檔載入進度
+  getState(): TransportState;               // 載入中（含音色檔進度）、載入失敗、暫停、播放中
+  onStateChange(listener: () => void): Unsubscribe;
 }
 interface Mixer {
   setMuted(part: Part, muted: boolean): void; // melody | chords | drums | metronome
@@ -107,6 +108,8 @@ interface PracticeFeel {
 interface Click { tick: Tick; accent: boolean }
 interface PlaybackPlan { clicks: Click[]; toPlaybackTick(tick: Tick): Tick }
 ```
+
+介面隨 Story 逐步加入：程式裡只有已經用到的方法與欄位，這裡是完成後的樣子，4.2 的型別也一樣。
 
 跨層傳遞的型別（`Click`、`CountLabel`、`PlaybackPlan`）都放在 `domain`。搖擺率的計算留在 `practice`，adapter 只呼叫 `toPlaybackTick`，不需要知道什麼是搖擺。
 
@@ -142,7 +145,10 @@ type MelodyEvent =
 
 interface ChordEvent { start: Tick; value: NoteValue; symbol: string; voicing: Voicing }
 
-interface Bar { melody: MelodyEvent[]; chords: ChordEvent[] } // start 從該小節開頭算起
+interface DrumEvent { start: Tick; value: NoteValue; piece: DrumPiece } // 'kick' | 'snare'，之後再加
+
+// start 從該小節開頭算起
+interface Bar { melody: MelodyEvent[]; chords: ChordEvent[]; drums: DrumEvent[] }
 
 interface Exercise {
   request: ExerciseRequest;
@@ -169,6 +175,7 @@ interface ExerciseRequest {
 
 - **音高存實際發聲的 MIDI 編號。** 吉他記譜比實音高八度，只寫 `B4` 會分不清是哪一種。標準調弦由第 1 弦到第 6 弦是 64、59、55、50、45、40。
 - **音符與休止符是不同型別**，不會出現「有弦格的休止符」。
+- **鼓存進模型。** 鼓型由曲風決定，但 adapter 不能依賴 `generation`，所以要隨 `Exercise` 傳過去。
 - **數拍字幕不存進模型**，由位置即時推算，避免兩份資料不一致。
 - **弦格順序要小心**：和弦按法常寫成第 6 弦到第 1 弦（G 是 `320003`），AlphaTex 的 `\chord` 則是第 1 弦到第 6 弦（`3 0 0 0 2 3`）。`Voicing` 以弦號為鍵，順序只在 adapter 轉換。
 
@@ -331,7 +338,7 @@ ExerciseRequest
 
 ### 7.1 已實測的行為
 
-以下在 Node 中用 1.10.0 實際執行得到，標示「音訊」者是用離線合成的聲音波形確認。
+以下用 1.10.0 實際執行得到，除了標示「瀏覽器」者，都在 Node 中執行；標示「音訊」者是用離線合成的聲音波形確認。
 
 | 行為 | 結果 | 依據 |
 | --- | --- | --- |
@@ -344,10 +351,12 @@ ExerciseRequest
 | AlphaTex 可在 Node 解析並取得錯誤清單 | 成立 | 執行結果 |
 | 休止符上的 `txt` 會顯示，`lyrics` 不會 | 成立 | 排版圖 |
 | 輸入實音，五線譜自動高八度記譜 | 成立 | 排版圖 |
+| 音色檔還沒載入時，就會送出一次「已暫停」的 `playerStateChanged` | 成立，所以狀態要以 `isReadyForPlayback` 為準 | 瀏覽器 |
+| 10 小節以內且最多顯示兩軌時，AlphaTab 不畫自己的標誌 | 成立 | 原始碼、瀏覽器 |
 
 官方 `midiLoad` 說明頁寫著產生的 MIDI 不含節拍器事件，與 1.10.0 的實際行為不同。我們依賴的是實際行為，所以必須有契約測試，升級 AlphaTab 時才會立刻發現改變。
 
-尚未驗證的是瀏覽器內的行為：即時播放、游標、循環接點。這些由 Sprint 0 的 SP-01 至 SP-03 確認。
+瀏覽器內已由 EN-02 確認即時播放與游標可用。即時改寫節拍器、搖擺時的游標與循環接點，由 SP-01 至 SP-03 確認。
 
 ### 7.2 AlphaTex 範例
 
@@ -474,7 +483,7 @@ KickHit.4 SnareHit.4 KickHit.4 SnareHit.4 |
 
 授權：AlphaTab 為 MPL-2.0，預設音色檔為 GeneralUser GS License v2.0，Bravura 字型為 SIL OFL 1.1。授權聲明在網站頁尾。
 
-alphaTab 另外要求：譜面上的 alphaTab 標誌必須保持可見，移除、隱藏、遮住或裁切都要先取得[維護者許可](https://alphatab.net/docs/attribution)。譜面樣式與日後的列印、匯出都受這項限制。
+alphaTab 另外要求：AlphaTab 畫在譜面上的標誌必須保持可見，移除、隱藏、遮住或裁切都要先取得[維護者許可](https://alphatab.net/docs/attribution)。譜面樣式與日後的列印、匯出都受這項限制。4 或 8 小節的曲子本來就不會出現標誌（見 7.1），12 小節藍調才會。
 
 ## 12. 對 Gemini 建議的取捨
 

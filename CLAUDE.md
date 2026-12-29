@@ -27,7 +27,7 @@ Git escapes the Chinese filename in its output by default; use `git -c core.quot
 | `npm run e2e` | Playwright against the production build, using the installed Chrome |
 | `npm run dev` | Dev server |
 
-- One test file: `npx vitest run src/ui/App.test.tsx`. One test by name: `npx vitest run -t "<text>"`.
+- One test file: `npx vitest run src/ui/PlayControl.test.tsx`. One test by name: `npx vitest run -t "<text>"`.
 - A new layer, or a package a layer may import, goes in the `layers` table in `.dependency-cruiser.mjs`, with a case in `tests/architecture/layers.test.ts`.
 - `public/font/` and `public/soundfont/` are copied in by the alphaTab Vite plugin and gitignored.
 
@@ -40,7 +40,8 @@ Git escapes the Chinese filename in its output by default; use `git -c core.quot
   - Time is integer ticks (quarter note = 960) and pitch is the sounding MIDI number, an octave below written guitar notation.
   - Chord shapes in the docs run from string 6 to string 1 (`320003`); AlphaTex `\chord` runs from string 1 to string 6.
   - If every metronome event is removed from the MIDI, AlphaTab silently adds a full click track back. Set the metronome volume to 0 instead.
-  - AlphaTab's licence requires its logo in rendered scores to stay visible. Don't hide, cover, or crop it.
+  - AlphaTab's licence requires its logo in rendered scores to stay visible. Don't hide, cover, or crop it. AlphaTab itself leaves it out of short scores (up to 10 bars and 2 shown tracks).
+  - AlphaTab emits a "paused" state event before the sound font has loaded. Check `isReadyForPlayback` before treating the player as ready.
   - AlphaTab's docs differ from its real behaviour in places. Check section 7.1 of the design before relying on either.
 
 ## How the counting guide (`數拍練習.md`) fits together

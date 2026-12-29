@@ -32,3 +32,17 @@ summary {
   padding: 10px 0;
   cursor: pointer;
 }
+
+button {
+  min-width: 88px;
+  min-height: 44px;
+  font: inherit;
+}
+
+.play-control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 16px 0;
+}
