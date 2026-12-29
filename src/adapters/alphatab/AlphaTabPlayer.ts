@@ -1,5 +1,5 @@
 import './alphatab.css';
-import { AlphaTabApi, PlayerMode, synth } from '@coderline/alphatab';
+import { AlphaTabApi, NotationElement, PlayerMode, synth } from '@coderline/alphatab';
 import type { ScoreView, Transport, TransportState, Unsubscribe } from '../../application/ports';
 import type { Exercise } from '../../domain/exercise';
 import { toAlphaTex, TRACK } from './toAlphaTex';
@@ -16,6 +16,8 @@ export class AlphaTabPlayer implements ScoreView, Transport {
   constructor(surface: HTMLElement, assetBaseUrl: string) {
     this.#api = new AlphaTabApi(surface, {
       core: { fontDirectory: `${assetBaseUrl}font/` },
+      // 曲子一律是標準調弦，不需要在譜上方說明
+      notation: { elements: new Map([[NotationElement.GuitarTuning, false]]) },
       player: {
         playerMode: PlayerMode.EnabledSynthesizer,
         soundFont: `${assetBaseUrl}soundfont/default.sf3`,

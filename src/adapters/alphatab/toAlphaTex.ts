@@ -14,19 +14,19 @@ export function toAlphaTex(exercise: Exercise): string {
   const { bars } = exercise;
   return [
     `\\tempo ${tempo}`,
-    `\\track "Melody" { ${GUITAR} }`,
+    `\\track "旋律" { ${GUITAR} }`,
     '\\staff {score tabs}',
     TUNING,
     `\\ks ${key}`,
     '\\ts (4 4)',
     ...barLines(bars, (bar) => bar.melody.map(melodyBeat)),
-    `\\track "Chords" { ${GUITAR} }`,
+    `\\track "和弦" { ${GUITAR} }`,
     '\\staff {tabs}',
     TUNING,
     ...chordDefinitions(bars),
     `\\ks ${key}`,
     ...chordLines(bars),
-    '\\track "Drums" { instrument percussion }',
+    '\\track "鼓" { instrument percussion }',
     '\\articulation defaults',
     ...barLines(bars, (bar) => bar.drums.map(({ piece, value }) => beat(DRUM_ARTICULATIONS[piece], value))),
   ].join('\n');
