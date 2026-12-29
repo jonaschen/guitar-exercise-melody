@@ -331,6 +331,46 @@ describe('播放器', () => {
     expect(peak()).toBeGreaterThan(0.01);
   });
 
+  it('播放中改變速度立即生效，重新載入後也保留', () => {
+    const { player, render } = createLoadedPlayer(parse(`${TWO_BARS} | ${TWO_BARS}`));
+    player.metronomeVolume = 1;
+    player.setChannelMute(0, true);
+    player.play();
+    const interval = () => {
+      const [first, second] = soundsIn(render(3)).slice(-2).map(({ beat }) => beat);
+      return second! - first!;
+    };
+    expect(interval()).toBeCloseTo(1, 1);
+    player.playbackSpeed = 0.5;
+    expect(interval()).toBeCloseTo(2, 1);
+    player.loadMidiFile(toMidi(parse(TWO_BARS)));
+    expect(player.playbackSpeed).toBe(0.5);
+  });
+
+  it('改變速度不會改變音高', () => {
+    /** 以自相關找出週期，換算成頻率。 */
+    const frequency = (samples: Float32Array) => {
+      const similarity = (lag: number) => {
+        let sum = 0;
+        for (let i = 0; i < 4096; i++) sum += samples[i]! * samples[i + lag]!;
+        return sum;
+      };
+      const lags = Array.from({ length: 400 }, (_, index) => index + 100); // 88–441 Hz
+      return SAMPLE_RATE / lags.reduce((best, lag) => (similarity(lag) > similarity(best) ? lag : best));
+    };
+    const heardAt = (speed: number) => {
+      const { player, render } = createLoadedPlayer(parse('\\tempo 120 0.3.1 | 0.3.1'));
+      player.playbackSpeed = speed;
+      player.play();
+      render(0.5); // 略過起音
+      return frequency(render(0.2));
+    };
+    expect(heardAt(1)).toBeGreaterThan(194); // 第 3 弦空弦是 196 Hz
+    expect(heardAt(1)).toBeLessThan(198);
+    expect(heardAt(0.5)).toBeCloseTo(heardAt(1), 0);
+    expect(heardAt(1.2)).toBeCloseTo(heardAt(1), 0);
+  });
+
   it('已載入時訂閱 midiLoaded，會立刻觸發一次', () => {
     let calls = 0;
     createLoadedPlayer().player.midiLoaded.on(() => calls++);

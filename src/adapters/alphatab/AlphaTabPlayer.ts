@@ -2,10 +2,12 @@ import './alphatab.css';
 import { AlphaTabApi, NotationElement, PlayerMode, synth } from '@coderline/alphatab';
 import type { ScoreView, Transport, TransportState, Unsubscribe } from '../../application/ports';
 import type { Exercise } from '../../domain/exercise';
+import { LineScroller } from './LineScroller';
 import { toAlphaTex, TRACK } from './toAlphaTex';
 
 export class AlphaTabPlayer implements ScoreView, Transport {
   readonly #api: AlphaTabApi;
+  readonly #scroller: LineScroller;
   readonly #listeners = new Set<() => void>();
   #state: TransportState = { status: 'loading', progress: 0 };
 
@@ -23,6 +25,8 @@ export class AlphaTabPlayer implements ScoreView, Transport {
         soundFont: `${assetBaseUrl}soundfont/default.sf3`,
       },
     });
+    this.#scroller = new LineScroller(surface, () => this.#isPlaying());
+    this.#api.customScrollHandler = this.#scroller;
     this.#api.soundFontLoad.on(({ loaded, total }) => {
       if (total > 0) this.#setState({ status: 'loading', progress: loaded / total });
     });
@@ -32,16 +36,26 @@ export class AlphaTabPlayer implements ScoreView, Transport {
   }
 
   show(exercise: Exercise): void {
+    this.#scroller.reset();
     // 只畫前兩軌；鼓軌不顯示，但仍在播放資料中
     this.#api.tex(toAlphaTex(exercise), [TRACK.melody, TRACK.chords]);
   }
 
   play(): void {
+    this.#scroller.reset();
     this.#api.play();
   }
 
   pause(): void {
     this.#api.pause();
+  }
+
+  stop(): void {
+    this.#api.stop();
+  }
+
+  setSpeed(ratio: number): void {
+    this.#api.playbackSpeed = ratio;
   }
 
   getState(): TransportState {
@@ -56,7 +70,11 @@ export class AlphaTabPlayer implements ScoreView, Transport {
   /** 直接讀取播放器的現況：音色檔還沒載入時，AlphaTab 也會送出「已暫停」事件。 */
   #syncPlayback(): void {
     if (!this.#api.isReadyForPlayback) return;
-    this.#setState({ status: this.#api.playerState === synth.PlayerState.Playing ? 'playing' : 'paused' });
+    this.#setState({ status: this.#isPlaying() ? 'playing' : 'paused' });
+  }
+
+  #isPlaying(): boolean {
+    return this.#api.playerState === synth.PlayerState.Playing;
   }
 
   #setState(state: TransportState): void {
