@@ -1,0 +1,117 @@
+import {
+  POSITION_FRETS,
+  type Bar,
+  type Exercise,
+  type ExerciseRequest,
+  type GenreId,
+  type MelodyEvent,
+} from '../domain/exercise';
+import { findViolations } from '../domain/exerciseRules';
+import type { FretPosition, MidiPitch } from '../domain/fretboard';
+import { chordSymbol } from '../domain/harmony';
+import { inSequence } from '../domain/time';
+import { solveFingering } from './fingeringSolver';
+import type { GenreProfile, RhythmPattern } from './genreProfile';
+import { pop } from './genres/pop';
+import { generateHarmony, playableProgressions } from './harmonyGenerator';
+import { LEVELS, type LevelLimits } from './levels';
+import { generateMelody } from './melodyGenerator';
+import type { ChordShape } from './openChords';
+import { seededRandom, type Random } from './random';
+import { generateRhythm } from './rhythmGenerator';
+
+/** 產生規則改變、同一個 seed 會得到不同曲子時遞增。 */
+const GENERATOR_VERSION = '1';
+const MAX_ATTEMPTS = 20;
+
+const GENRES: Partial<Record<GenreId, GenreProfile>> = { pop };
+
+export type GenerationResult = { ok: true; exercise: Exercise } | { ok: false; reason: string };
+
+/** 由設定產生一首曲子（設計規劃 5.1）。不合格的曲子不會回傳，只說明原因。 */
+export function generateExercise(request: ExerciseRequest): GenerationResult {
+  const genre = GENRES[request.genre];
+  const limits = LEVELS[request.level];
+  if (!genre) return failure('這個曲風尚未提供');
+  if (!limits) return failure('這個程度尚未提供');
+  const conflict = findConflict(request, genre, limits);
+  if (conflict) return failure(conflict);
+
+  const random = seededRandom(request.seed);
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const exercise = compose(request, genre, limits, random);
+    if (exercise && findViolations(exercise).length === 0) return { ok: true, exercise };
+  }
+  return failure(`試了 ${MAX_ATTEMPTS} 次仍找不到合適的旋律，請換一首或調整設定`);
+}
+
+const failure = (reason: string): GenerationResult => ({ ok: false, reason });
+
+/** 設定超出程度或曲風的範圍時，說明是哪一項。 */
+function findConflict(request: ExerciseRequest, genre: GenreProfile, limits: LevelLimits): string | null {
+  const { tempo, barCount, key } = request;
+  if (!limits.chordVoicings.includes(request.chordVoicing)) return '這個程度不能選這種和弦按法';
+  if (!limits.chordColors.includes(request.chordColor)) return '這個程度不能選這種和弦色彩';
+  if (!limits.positions.includes(request.position)) return '這個程度不能選這個把位';
+  if (!limits.melodyGoals.includes(request.melodyGoal)) return '這個程度不能選這種旋律目標';
+  if (tempo < limits.tempo.min || tempo > limits.tempo.max) {
+    return `這個程度的速度範圍是 ${limits.tempo.min}–${limits.tempo.max} BPM`;
+  }
+  if (!genre.barCounts.includes(barCount)) return `這個曲風的小節數可以是 ${genre.barCounts.join('、')}`;
+  return hasPlayableProgression(key, genre, limits) ? null : `${key} 調沒有可用的和弦進行`;
+}
+
+function hasPlayableProgression(key: string, { progressions }: GenreProfile, { shapes }: LevelLimits): boolean {
+  try {
+    return playableProgressions({ key, progressions, shapes }).length > 0;
+  } catch {
+    return false; // 不是調的名稱
+  }
+}
+
+function compose(
+  request: ExerciseRequest,
+  genre: GenreProfile,
+  { shapes, maxLeap, allowsValue }: LevelLimits,
+  random: Random,
+): Exercise | null {
+  const { key, barCount } = request;
+  const frets = POSITION_FRETS[request.position];
+  const harmony = generateHarmony({ key, barCount, progressions: genre.progressions, shapes }, random);
+  const rhythm = generateRhythm(barCount, genre.rhythms, { allowsValue }, random);
+  const chords = harmony.map(({ chord }) => chord);
+  const melody = generateMelody({ key, scaleDegrees: genre.scaleDegrees, chords, rhythm, frets, maxLeap }, random);
+  if (!melody) return null;
+  const positions = solveFingering(
+    melody.flat().filter((pitch) => pitch !== null),
+    frets,
+  );
+  if (!positions) return null;
+
+  const upcoming = positions.values();
+  return {
+    request,
+    generatorVersion: GENERATOR_VERSION,
+    bars: harmony.map((shape, bar) => ({
+      melody: toMelody(rhythm[bar]!, melody[bar]!, upcoming),
+      ...accompany(shape, genre),
+    })),
+  };
+}
+
+const toMelody = (
+  pattern: RhythmPattern,
+  pitches: (MidiPitch | null)[],
+  positions: Iterator<FretPosition, undefined>,
+): MelodyEvent[] =>
+  inSequence(pattern).map(({ start, value }, index) => {
+    const pitch = pitches[index]!;
+    return pitch === null
+      ? { kind: 'rest', start, value }
+      : { kind: 'note', start, value, pitch, position: positions.next().value! };
+  });
+
+const accompany = ({ chord, voicing }: ChordShape, { strum, drums }: GenreProfile): Omit<Bar, 'melody'> => ({
+  chords: inSequence(strum.map((value) => ({ value, symbol: chordSymbol(chord), voicing }))),
+  drums: inSequence(drums),
+});

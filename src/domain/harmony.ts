@@ -42,6 +42,14 @@ export function majorScale(key: string): string[] {
 
 export const chordSymbol = ({ root, quality }: Chord): string => root + CHORDS[quality].suffix;
 
+/** 由和弦名稱還原，是 chordSymbol 的反向。 */
+export function parseChord(symbol: string): Chord {
+  const [, root, suffix] = /^([A-G][#b]?)(.*)$/.exec(symbol) ?? [];
+  const quality = (Object.keys(CHORDS) as ChordQuality[]).find((name) => CHORDS[name].suffix === suffix);
+  if (root === undefined || quality === undefined) throw new RangeError(`不認得的和弦：${symbol}`);
+  return { root, quality };
+}
+
 /** 和弦的組成音，由根音開始。 */
 export const chordTones = ({ root, quality }: Chord): PitchClass[] =>
   CHORDS[quality].intervals.map((interval) => wrap(pitchClassOf(root) + interval));
