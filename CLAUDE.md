@@ -8,6 +8,7 @@ A planned web app that generates guitar exercises (choose genre, level, and prac
 
 - `docs/design.md`: architecture, data model, generation pipeline, playback design, verified AlphaTab behaviour, test strategy.
 - `docs/backlog.md`: the only source for stories, acceptance criteria, sprint plan, and Definition of Done. Update story status here.
+- `docs/cloud-handoff.md`: working rules, cloud environment limits, and tested package versions. Read it before starting a story in a cloud session.
 - `數拍練習.md`: a guide to self-training rhythmic counting. It is the source for the app's metronome modes, swing ratios, and counting labels.
 
 All documents are in Traditional Chinese (Taiwan usage).

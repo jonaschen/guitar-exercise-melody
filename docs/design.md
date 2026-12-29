@@ -20,11 +20,11 @@
 
 ## 2. 技術選型
 
-純前端靜態網站，沒有後端，練習曲在瀏覽器內產生。版本為 2026-12-29 查詢到的最新版，Sprint 0 安裝時鎖定確切版本。
+純前端靜態網站，沒有後端，練習曲在瀏覽器內產生。以下組合在 2026-12-29 實際解析過相依關係，確切版本見[雲端交接文件](cloud-handoff.md#en-01-注意事項)。
 
 | 用途 | 選擇 | 理由 |
 | --- | --- | --- |
-| UI | React 19、TypeScript 7、Vite 8 | AlphaTab 官方提供 Vite 外掛 |
+| UI | React 19、TypeScript 6.0、Vite 8 | AlphaTab 官方提供 Vite 外掛；TypeScript 7 與目前的 `typescript-eslint` 不相容 |
 | 樂譜顯示與播放 | `@coderline/alphatab` 1.10.0 | 同時處理五線譜、六線譜、和弦圖、游標與合成音色 |
 | 單元與契約測試 | Vitest 5、fast-check 5 | 後者用隨機輸入驗證「任何設定都成立」的規則 |
 | UI 測試 | Testing Library、Playwright | 元件行為與真實瀏覽器流程 |
@@ -470,7 +470,7 @@ KickHit.4 SnareHit.4 KickHit.4 SnareHit.4 |
 | 搖擺時游標與聲音有落差 | 看譜時感覺不準 | SP-02 量測並決定做法 |
 | 規則產生的旋律單調 | 不想練 | 每個 Sprint 試聽；節奏型與權重做成資料，方便調整 |
 | 音色檔 4.3 MB | 首次載入慢 | 顯示進度、由瀏覽器快取 |
-| TypeScript 7 與周邊工具的相容性 | 設定受阻 | EN-01 確認，必要時退回 6.x |
+| 暫時不能用 TypeScript 7 | 日後需要升級 | 先用 6.0，等 `typescript-eslint` 支援後再升級 |
 
 授權：AlphaTab 為 MPL-2.0，預設音色檔為 GeneralUser GS License v2.0，Bravura 字型為 SIL OFL 1.1。網站需附上授權聲明，並列入 EN-01。
 

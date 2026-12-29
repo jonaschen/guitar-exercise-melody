@@ -68,7 +68,7 @@
 - 一個指令跑完型別檢查、lint、分層檢查與測試；GitHub Actions 在每次 push 執行。
 - 刻意在 `domain` import React 時，分層檢查會失敗。
 - 網站可看到第三方授權聲明。
-- `CLAUDE.md` 補上實際可用的指令。
+- `README.md` 與 `CLAUDE.md` 補上實際可用的指令。
 
 ### EN-02 固定曲子顯示並播放（5 點）⬜
 
