@@ -1,6 +1,6 @@
 # Product Backlog 與 Sprint 規劃
 
-設計細節見[設計規劃](design.md)。這份文件是 backlog 的唯一來源，Story 狀態直接在這裡更新。
+設計細節見[設計規劃](design.md)。這份文件是 User Story 的唯一來源，狀態直接在這裡更新。錯誤與修改要求用 GitHub Issue，見[雲端交接](cloud-handoff.md#試用後要修改)。
 
 ## 1. Scrum 運作方式
 
@@ -42,7 +42,7 @@
 
 ### 分支
 
-每個 Story 開一個分支，例如 `feat/us-07-loop`，CI 通過後合併到 `main`。
+每個 Story 或 issue 開一個分支，例如 `feat/us-07-loop`，CI 通過後合併到 `main`。
 
 ## 2. Sprint 總覽
 
