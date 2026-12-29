@@ -5,7 +5,8 @@
 
 .at-cursor-beat {
   width: 3px;
-  background: #0b5fff;
+  /* 半透明，停住時才看得到底下的格數 */
+  background: rgb(11 95 255 / 45%);
 }
 
 .at-highlight * {
