@@ -40,7 +40,7 @@ npm run dev
 
 | 指令 | 用途 |
 | --- | --- |
-| `npm run dev` | 開發伺服器，網址會顯示在畫面上 |
+| `npm run dev` | 開發伺服器。請開終端機顯示的 `Local:` 網址，埠號不一定是 5173 |
 | `npm run check` | 一次跑完型別檢查、lint、分層檢查、單元測試與端對端測試，和 CI 相同 |
 | `npm run test:watch` | 改檔案時自動重跑單元測試 |
 | `npm run build` | 建置到 `dist/`，可用 `npm run preview` 檢視 |

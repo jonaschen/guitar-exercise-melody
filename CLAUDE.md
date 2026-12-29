@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A web app, in early development, that generates guitar exercises (choose genre, level, and practice goals; see the notation; play along). The project skeleton exists; the backlog shows which stories are done.
 
 - `docs/design.md`: architecture, data model, generation pipeline, playback design, verified AlphaTab behaviour, test strategy.
-- `docs/backlog.md`: the only source for stories, acceptance criteria, sprint plan, and Definition of Done. Update story status here.
+- `docs/backlog.md`: the only source for stories, acceptance criteria, sprint plan, and Definition of Done. Update story status here. Bugs and change requests are GitHub issues instead.
 - `docs/cloud-handoff.md`: working rules, cloud environment limits, and tested package versions. Read it before starting a story in a cloud session.
 - `數拍練習.md`: a guide to self-training rhythmic counting. It is the source for the app's metronome modes, swing ratios, and counting labels.
 
@@ -33,7 +33,7 @@ Git escapes the Chinese filename in its output by default; use `git -c core.quot
 
 ## How to work on the app
 
-- **Scrum:** work on one story at a time from the current sprint, on its own branch (`feat/us-07-loop`). The user is Product Owner and accepts stories at the sprint review.
+- **Scrum:** work on one story or issue at a time, open issues first, each on its own branch (`feat/us-07-loop`) with its own PR (`Closes #n` for an issue). Merge it once CI passes. The user is Product Owner and accepts stories at the sprint review.
 - **TDD:** turn each acceptance criterion into a failing test before writing the code for it, then refactor.
 - **SOLID:** dependencies point inward: `ui` and `adapters` → `application` → `generation` / `practice` → `domain`. Only `adapters/alphatab` may import AlphaTab. New genres and metronome modes are added as a new `GenreProfile` or `ClickStrategy`, without changing the pipeline.
 - **Easy to get wrong:**

@@ -19,8 +19,20 @@
 
    第二句代表你同意 [backlog](backlog.md) 的內容。還沒看過的話，請先看完再貼。
 
-4. 完成後在畫面的 **Changes** 卡片按 **Create PR**，CI 通過、你也驗收後再合併。
-5. 下一個 Story 開新的對話，把 `SP-02` 換成下一個編號。
+4. 完成後 Claude 會建立 PR，CI 通過就合併，不必等你操作。合併後從 `main` 下載試用。
+5. 想從新的對話繼續時，把 `SP-02` 換成下一個編號。
+
+### 試用後要修改
+
+在 GitHub 開 issue，寫下看到什麼、原本期待什麼、怎樣算修好。新功能不用 issue，加進 [backlog](backlog.md)。
+
+Claude 正在對話中時，直接告訴它 issue 編號即可。要從新的對話處理，貼上這段話，換成實際的編號：
+
+```text
+請先讀 CLAUDE.md 和 docs/cloud-handoff.md，再處理 GitHub issue #編號。
+先重現問題、找出原因，再依照 TDD 修正；逐項完成 issue 的驗收條件，不要順便做別的事。
+CI 通過後合併，用繁體中文告訴我原因、改了什麼、怎麼驗收。
+```
 
 **不需要上傳 skill。** 需要的規則都在 repo 裡，雲端會自動讀到。
 
@@ -39,16 +51,18 @@
 已經決定、不需要再問的事：
 
 - MVP 做流行、藍調、爵士；電腦為主，平板橫放可用。
-- Backlog 放在 `docs/backlog.md`，不用 GitHub Issues。
+- User Story 放在 `docs/backlog.md`；錯誤與修改要求用 GitHub Issue。
 - 純前端靜態網站，沒有後端。不使用 Tone.js、LLM 或 Vercel 服務。
-- 設計文件直接推到 `main`；程式碼一律走分支與 PR。
+- 程式碼與文件都走分支與 PR。CI 通過後由雲端 Claude 合併（Product Owner 於 2026-12-29 決定）。
+- 電腦上的 Claude 每半小時拉下 `main` 測試，問題用 issue 回報。所以 `main` 要隨時能執行。
 
 ## 3. 工作規則
 
-1. 一個對話做一個 Story、一個分支、一個 PR，不順便做下一個。
+1. 一個 Story 或一個 issue 用一個分支、一個 PR，不混在一起。處理 issue 的 PR，說明要寫 `Closes #編號`，合併後 issue 會自動關閉。同一個對話可以接著做下一個，未處理的 issue 優先。
 2. 依 [backlog 的 TDD 步驟與 Definition of Done](backlog.md#1-scrum-運作方式) 進行。不得為了讓測試通過而刪除或跳過測試。
 3. 開工時把 Story 標為 🔄，完成時標為 ✅，與程式碼放在同一個 PR。
-4. 不直接推到 `main`，不自行合併 PR，由 Product Owner 決定。
+4. 不直接推到 `main`。CI 通過、可以乾淨合併時，自行合併 PR；CI 沒過不合併。
+   PR 說明寫清楚要在電腦上驗證什麼。需要試聽或人工判斷的 Story，合併後仍維持 🔄，Product Owner 確認後才標 ✅。
 5. 設計有改變時，在同一個 PR 更新 `design.md` 並說明原因。
 6. 不修改 `數拍練習.md`。
 7. repo 是公開的，不可放入個人資訊、密鑰或有版權的樂譜與音檔。
@@ -63,7 +77,7 @@
 | Node | 預設 22，另有 24 | CI 使用 24；套件版本見下方「EN-01 注意事項」 |
 | 瀏覽器 | 內建 `/usr/bin/google-chrome` | Playwright 直接用它 |
 | 網路 | 預設可連 npm 與 GitHub；`cdn.playwright.dev`、`cdn.jsdelivr.net` 不在允許清單 | 不下載 Playwright 自帶的瀏覽器；查 AlphaTab 型別請看 `node_modules` |
-| GitHub | `gh pr`、`gh issue` 會被擋（403） | PR 由 Product Owner 按 **Create PR**；查詢用內建 GitHub 工具或 `gh api` |
+| GitHub | `gh pr`、`gh issue` 會被擋（403） | 建立、合併 PR 與查詢都用內建 GitHub 工具或 `gh api` |
 | 設定 | 讀得到 repo 內的檔案，讀不到本機的 `~/.claude` | 規則要寫進 repo |
 
 ### EN-01 注意事項
@@ -97,14 +111,16 @@
 
 遇到這些 Story 時，先完成能自動測試的部分，再列出「在電腦上怎麼開、要聽什麼、怎樣算通過」，不要自行宣告通過。
 
-電腦上的步驟，分支名稱換成實際的：
+電腦上的步驟：
 
 ```bash
-git fetch origin
-git switch <分支名稱>
+git switch main
+git pull
 npm ci
 npm run dev
 ```
+
+以終端機顯示的 `Local:` 網址為準，不一定是 `localhost:5173`。這個埠被其他專案占用時，Vite 會自動改用 5174 等其他埠，照習慣開 5173 會看到別的網站。
 
 ## 6. 容易踩錯的地方
 
