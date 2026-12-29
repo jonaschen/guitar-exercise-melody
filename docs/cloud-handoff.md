@@ -1,7 +1,7 @@
 # 雲端 Claude Code 交接文件
 
 - 更新日期：2026-12-29
-- 接手起點：Sprint 1 的 US-03；EN-02 等 Product Owner 試聽
+- 接手起點：Sprint 1 的 US-03；Sprint 0 已全部完成
 
 第 1 節給 Product Owner（你），第 2 節以後給接手的 Claude Code。
 
@@ -45,7 +45,7 @@ CI 通過後合併，用繁體中文告訴我原因、改了什麼、怎麼驗�
 | 設計規劃與 backlog | 完成，已 review 一輪 |
 | Product Owner 確認 backlog | 以第 1 節的開工訊息為準 |
 | 專案骨架、CI、套件設定 | EN-01 完成，指令見 [CLAUDE.md](../CLAUDE.md) |
-| 固定曲子顯示並播放 | EN-02 自動測試通過，等 Product Owner 試聽 |
+| 固定曲子顯示並播放 | EN-02 完成，已於 2026-12-29 驗收 |
 | AlphaTab 可行性 | 顯示、播放與游標已在瀏覽器驗證；改寫節拍器、搖擺游標、隱藏鼓軌、分軌控制與循環已由 SP-01 至 SP-03 確認 |
 
 已經決定、不需要再問的事：
@@ -58,7 +58,7 @@ CI 通過後合併，用繁體中文告訴我原因、改了什麼、怎麼驗�
 
 ## 3. 工作規則
 
-1. 一個 Story 或一個 issue 用一個分支、一個 PR，不混在一起。處理 issue 的 PR，說明要寫 `Closes #編號`，合併後 issue 會自動關閉。同一個對話可以接著做下一個，未處理的 issue 優先。
+1. 一個 Story 或一個 issue 用一個分支、一個 PR，不混在一起。處理 issue 的 PR，說明要寫 `Closes #編號`，合併後 issue 會自動關閉，所以合併前要重新讀一次 issue 的留言，確認沒有新的補充。同一個對話可以接著做下一個，未處理的 issue 優先。
 2. 依 [backlog 的 TDD 步驟與 Definition of Done](backlog.md#1-scrum-運作方式) 進行。不得為了讓測試通過而刪除或跳過測試。
 3. 開工時把 Story 標為 🔄，完成時標為 ✅，與程式碼放在同一個 PR。
 4. 不直接推到 `main`。CI 通過、可以乾淨合併時，自行合併 PR；CI 沒過不合併。
