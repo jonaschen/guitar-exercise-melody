@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repository is
 
-A planned web app that generates guitar exercises (choose genre, level, and practice goals; see the notation; play along). **No application code exists yet**, so there are no build, lint, or test commands. EN-01 in the backlog adds them; update this file when it lands.
+A web app, in early development, that generates guitar exercises (choose genre, level, and practice goals; see the notation; play along). The project skeleton exists; the backlog shows which stories are done.
 
 - `docs/design.md`: architecture, data model, generation pipeline, playback design, verified AlphaTab behaviour, test strategy.
 - `docs/backlog.md`: the only source for stories, acceptance criteria, sprint plan, and Definition of Done. Update story status here.
@@ -15,6 +15,22 @@ All documents are in Traditional Chinese (Taiwan usage).
 
 Git escapes the Chinese filename in its output by default; use `git -c core.quotepath=false <command>` to see it readably.
 
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run check` | Everything CI runs: the five commands below in order. Must pass before a story is done |
+| `npm run typecheck` | `tsc -b` over `tsconfig.app.json` (site code, no Node types) and `tsconfig.node.json` (tests and config files) |
+| `npm run lint` | ESLint with type-aware rules; warnings fail |
+| `npm run arch` | Layer rules in `.dependency-cruiser.mjs` |
+| `npm run test` | Vitest: `*.test.ts` run in Node, `*.test.tsx` in jsdom |
+| `npm run e2e` | Playwright against the production build, using the installed Chrome |
+| `npm run dev` | Dev server |
+
+- One test file: `npx vitest run src/ui/App.test.tsx`. One test by name: `npx vitest run -t "<text>"`.
+- A new layer, or a package a layer may import, goes in the `layers` table in `.dependency-cruiser.mjs`, with a case in `tests/architecture/layers.test.ts`.
+- `public/font/` and `public/soundfont/` are copied in by the alphaTab Vite plugin and gitignored.
+
 ## How to work on the app
 
 - **Scrum:** work on one story at a time from the current sprint, on its own branch (`feat/us-07-loop`). The user is Product Owner and accepts stories at the sprint review.
@@ -24,6 +40,7 @@ Git escapes the Chinese filename in its output by default; use `git -c core.quot
   - Time is integer ticks (quarter note = 960) and pitch is the sounding MIDI number, an octave below written guitar notation.
   - Chord shapes in the docs run from string 6 to string 1 (`320003`); AlphaTex `\chord` runs from string 1 to string 6.
   - If every metronome event is removed from the MIDI, AlphaTab silently adds a full click track back. Set the metronome volume to 0 instead.
+  - AlphaTab's licence requires its logo in rendered scores to stay visible. Don't hide, cover, or crop it.
   - AlphaTab's docs differ from its real behaviour in places. Check section 7.1 of the design before relying on either.
 
 ## How the counting guide (`數拍練習.md`) fits together

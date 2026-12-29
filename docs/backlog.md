@@ -62,7 +62,7 @@
 
 **目標**：證明「資料 → 譜 → 聲音」整條路可行。
 
-### EN-01 專案骨架與 CI（3 點）⬜
+### EN-01 專案骨架與 CI（3 點）✅
 
 - 建立 Vite、React、TypeScript 專案與[設計規劃 3.1](design.md#31-分層) 的目錄。
 - 一個指令跑完型別檢查、lint、分層檢查與測試；GitHub Actions 在每次 push 執行。

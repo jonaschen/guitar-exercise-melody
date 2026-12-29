@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+
+# @coderline/alphatab-vite 於建置時自動複製
+public/font/
+public/soundfont/
+
+# 測試產物
+playwright-report/
+test-results/
+.arch-fixture-*/
+
+.DS_Store
+.env*
