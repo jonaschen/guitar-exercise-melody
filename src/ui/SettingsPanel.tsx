@@ -1,11 +1,14 @@
 import { useId, useState } from 'react';
 import { optionsFor, type ExerciseSettings } from '../application/exerciseStudio';
 import { ChoiceGroup } from './ChoiceGroup';
+import { RecallForm } from './RecallForm';
+import { useHotkeys } from './useHotkeys';
 import { barCountLabel, GENRE_LABELS, LEVEL_LABELS, tempoLabel } from './labels';
 
 interface SettingsPanelProps {
   initial: ExerciseSettings;
-  onGenerate: (settings: ExerciseSettings) => void;
+  /** 沒有 seed 時換一首新的 */
+  onGenerate: (settings: ExerciseSettings, seed?: number) => void;
 }
 
 /** 設定只留在這裡，按下「產生練習曲」才送出，避免練到一半譜被換掉。 */
@@ -14,60 +17,65 @@ export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
   const tempoId = useId();
   const options = optionsFor(settings.genre, settings.level);
   const change = (changed: Partial<ExerciseSettings>) => setSettings({ ...settings, ...changed });
+  const generateNew = () => onGenerate(settings);
+  useHotkeys({ n: generateNew, N: generateNew });
 
   return (
-    <form
-      className="settings-panel"
-      aria-label="練習曲設定"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onGenerate(settings);
-      }}
-    >
-      <ChoiceGroup
-        legend="曲風"
-        options={options.genres}
-        value={settings.genre}
-        labelOf={(genre) => GENRE_LABELS[genre]}
-        onChange={(genre) => change({ genre })}
-      />
-      <ChoiceGroup
-        legend="程度"
-        options={options.levels}
-        value={settings.level}
-        labelOf={(level) => LEVEL_LABELS[level]}
-        onChange={(level) => change({ level })}
-      />
-      <ChoiceGroup
-        legend="調"
-        options={options.keys}
-        value={settings.key}
-        labelOf={(key) => key}
-        onChange={(key) => change({ key })}
-      />
-      <div className="tempo">
-        <label htmlFor={tempoId}>速度</label>
-        <output htmlFor={tempoId}>{tempoLabel(settings.tempo)}</output>
-        <input
-          id={tempoId}
-          type="range"
-          min={options.tempo.min}
-          max={options.tempo.max}
-          step={1}
-          value={settings.tempo}
-          onChange={(event) => change({ tempo: event.target.valueAsNumber })}
+    <div className="settings-panel">
+      <form
+        className="settings-form"
+        aria-label="練習曲設定"
+        onSubmit={(event) => {
+          event.preventDefault();
+          generateNew();
+        }}
+      >
+        <ChoiceGroup
+          legend="曲風"
+          options={options.genres}
+          value={settings.genre}
+          labelOf={(genre) => GENRE_LABELS[genre]}
+          onChange={(genre) => change({ genre })}
         />
-      </div>
-      <ChoiceGroup
-        legend="長度"
-        options={options.barCounts}
-        value={settings.barCount}
-        labelOf={barCountLabel}
-        onChange={(barCount) => change({ barCount })}
-      />
-      <button type="submit" className="primary">
-        產生練習曲
-      </button>
-    </form>
+        <ChoiceGroup
+          legend="程度"
+          options={options.levels}
+          value={settings.level}
+          labelOf={(level) => LEVEL_LABELS[level]}
+          onChange={(level) => change({ level })}
+        />
+        <ChoiceGroup
+          legend="調"
+          options={options.keys}
+          value={settings.key}
+          labelOf={(key) => key}
+          onChange={(key) => change({ key })}
+        />
+        <div className="tempo">
+          <label htmlFor={tempoId}>速度</label>
+          <output htmlFor={tempoId}>{tempoLabel(settings.tempo)}</output>
+          <input
+            id={tempoId}
+            type="range"
+            min={options.tempo.min}
+            max={options.tempo.max}
+            step={1}
+            value={settings.tempo}
+            onChange={(event) => change({ tempo: event.target.valueAsNumber })}
+          />
+        </div>
+        <ChoiceGroup
+          legend="長度"
+          options={options.barCounts}
+          value={settings.barCount}
+          labelOf={barCountLabel}
+          onChange={(barCount) => change({ barCount })}
+        />
+        <button type="submit" className="primary">
+          產生練習曲
+        </button>
+      </form>
+      <RecallForm onRecall={(seed) => onGenerate(settings, seed)} />
+    </div>
   );
 }

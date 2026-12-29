@@ -106,7 +106,36 @@ h2 {
 
 .settings-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* 不讓編號欄位的預設寬度撐開面板 */
+  gap: 32px;
+}
+
+.settings-form {
+  display: grid;
   gap: 16px;
+}
+
+.recall-form label {
+  font-weight: 600;
+}
+
+.recall-row {
+  display: flex;
+  gap: 8px;
+}
+
+.recall-row input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+  font: inherit;
+}
+
+.hint {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
 }
 
 .choice-group {
