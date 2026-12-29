@@ -1,0 +1,10 @@
+import type { ExerciseRequest, GenreId, LevelId } from '../domain/exercise';
+
+export const GENRE_LABELS: Record<GenreId, string> = { pop: '流行', blues: '藍調', jazz: '爵士' };
+export const LEVEL_LABELS: Record<LevelId, string> = { beginner: '初階', intermediate: '中階' };
+export const barCountLabel = (barCount: number) => `${barCount} 小節`;
+export const tempoLabel = (tempo: number) => `${tempo} BPM`;
+
+/** 目前這首曲子的設定，例如「流行・初階・G 大調・80 BPM・4 小節」。 */
+export const describeExercise = ({ genre, level, key, tempo, barCount }: ExerciseRequest) =>
+  [GENRE_LABELS[genre], LEVEL_LABELS[level], `${key} 大調`, tempoLabel(tempo), barCountLabel(barCount)].join('・');

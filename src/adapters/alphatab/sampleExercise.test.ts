@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pitchAt } from '../domain/fretboard';
-import { BAR_TICKS, durationOf } from '../domain/time';
+import { pitchAt } from '../../domain/fretboard';
+import { BAR_TICKS, durationOf } from '../../domain/time';
 import { sampleExercise } from './sampleExercise';
 
 describe('固定曲子', () => {

@@ -3,7 +3,6 @@ import {
   type Bar,
   type Exercise,
   type ExerciseRequest,
-  type GenreId,
   type MelodyEvent,
 } from '../domain/exercise';
 import { findViolations } from '../domain/exerciseRules';
@@ -12,7 +11,7 @@ import { chordSymbol } from '../domain/harmony';
 import { inSequence } from '../domain/time';
 import { solveFingering } from './fingeringSolver';
 import type { GenreProfile, RhythmPattern } from './genreProfile';
-import { pop } from './genres/pop';
+import { GENRES } from './genres';
 import { generateHarmony, playableProgressions } from './harmonyGenerator';
 import { LEVELS, type LevelLimits } from './levels';
 import { generateMelody } from './melodyGenerator';
@@ -23,8 +22,6 @@ import { generateRhythm } from './rhythmGenerator';
 /** 產生規則改變、同一個 seed 會得到不同曲子時遞增。 */
 const GENERATOR_VERSION = '1';
 const MAX_ATTEMPTS = 20;
-
-const GENRES: Partial<Record<GenreId, GenreProfile>> = { pop };
 
 export type GenerationResult = { ok: true; exercise: Exercise } | { ok: false; reason: string };
 

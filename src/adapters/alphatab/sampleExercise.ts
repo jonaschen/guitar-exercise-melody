@@ -1,10 +1,10 @@
-import type { Bar, ChordEvent, Exercise, MelodyEvent } from '../domain/exercise';
-import { pitchAt, type StringNo, type Voicing } from '../domain/fretboard';
-import { inSequence, type NoteValue } from '../domain/time';
+import type { Bar, ChordEvent, Exercise, MelodyEvent } from '../../domain/exercise';
+import { pitchAt, type StringNo, type Voicing } from '../../domain/fretboard';
+import { inSequence, type NoteValue } from '../../domain/time';
 
 /**
  * 設計規劃 7.2 的固定曲子：流行、初階、G 調、80 BPM、4 小節。
- * 只用來走通「資料 → 譜 → 聲音」，US-01、US-02 能產生曲子後就移除。
+ * 內容固定，不受產生規則影響，供 adapter 的測試使用；網站本身不使用。
  */
 const plain = (base: NoteValue['base']): NoteValue => ({ base, dotted: false, triplet: false });
 const [half, quarter, eighth] = [plain(2), plain(4), plain(8)];

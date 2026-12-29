@@ -1,7 +1,7 @@
 # 雲端 Claude Code 交接文件
 
 - 更新日期：2026-12-29
-- 接手起點：Sprint 1 的 US-03；Sprint 0 已全部完成
+- 接手起點：Sprint 1 的 US-04；US-02 等 Product Owner 試聽
 
 第 1 節給 Product Owner（你），第 2 節以後給接手的 Claude Code。
 
@@ -13,14 +13,14 @@
 
    ```text
    請先讀 CLAUDE.md 和 docs/cloud-handoff.md，再讀 docs/design.md 與 docs/backlog.md。
-   我已確認 backlog 的順序與驗收條件，請開始 Sprint 1 的 US-03。
+   我已確認 backlog 的順序與驗收條件，請開始 Sprint 1 的 US-04。
    依照 TDD 進行，只做這一個 Story。完成後推到分支，用繁體中文告訴我做了什麼、怎麼驗收。
    ```
 
    第二句代表你同意 [backlog](backlog.md) 的內容。還沒看過的話，請先看完再貼。
 
 4. 完成後 Claude 會建立 PR，CI 通過就合併，不必等你操作。合併後從 `main` 下載試用。
-5. 想從新的對話繼續時，把 `US-03` 換成下一個編號。
+5. 想從新的對話繼續時，把 `US-04` 換成下一個編號。
 
 ### 試用後要修改
 
@@ -46,6 +46,7 @@ CI 通過後合併，用繁體中文告訴我原因、改了什麼、怎麼驗�
 | Product Owner 確認 backlog | 以第 1 節的開工訊息為準 |
 | 專案骨架、CI、套件設定 | EN-01 完成，指令見 [CLAUDE.md](../CLAUDE.md) |
 | 固定曲子顯示並播放 | EN-02 完成，已於 2026-12-29 驗收 |
+| 產生練習曲 | US-01、US-03 完成；US-02 自動測試通過，等試聽 |
 | AlphaTab 可行性 | 顯示、播放與游標已在瀏覽器驗證；改寫節拍器、搖擺游標、隱藏鼓軌、分軌控制與循環已由 SP-01 至 SP-03 確認 |
 
 已經決定、不需要再問的事：

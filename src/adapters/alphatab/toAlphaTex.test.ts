@@ -1,6 +1,6 @@
 import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
-import { sampleExercise } from '../../application/sampleExercise';
+import { sampleExercise } from './sampleExercise';
 import type { Bar, Exercise } from '../../domain/exercise';
 import { pitchAt, STRING_NUMBERS } from '../../domain/fretboard';
 import { BAR_TICKS, durationOf, type NoteValue } from '../../domain/time';
