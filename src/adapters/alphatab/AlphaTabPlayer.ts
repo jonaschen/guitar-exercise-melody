@@ -1,11 +1,8 @@
 import './alphatab.css';
-import { AlphaTabApi, PlayerMode } from '@coderline/alphatab';
+import { AlphaTabApi, PlayerMode, synth } from '@coderline/alphatab';
 import type { ScoreView, Transport, TransportState, Unsubscribe } from '../../application/ports';
 import type { Exercise } from '../../domain/exercise';
 import { toAlphaTex, TRACK } from './toAlphaTex';
-
-/** AlphaTab 的 PlayerState 沒有從套件匯出。 */
-const PLAYING = 1;
 
 export class AlphaTabPlayer implements ScoreView, Transport {
   readonly #api: AlphaTabApi;
@@ -57,7 +54,7 @@ export class AlphaTabPlayer implements ScoreView, Transport {
   /** 直接讀取播放器的現況：音色檔還沒載入時，AlphaTab 也會送出「已暫停」事件。 */
   #syncPlayback(): void {
     if (!this.#api.isReadyForPlayback) return;
-    this.#setState({ status: this.#api.playerState === PLAYING ? 'playing' : 'paused' });
+    this.#setState({ status: this.#api.playerState === synth.PlayerState.Playing ? 'playing' : 'paused' });
   }
 
   #setState(state: TransportState): void {
