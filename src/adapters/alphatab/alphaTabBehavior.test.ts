@@ -226,21 +226,25 @@ describe('播放資料', () => {
 describe('播放器', () => {
   const { PlayerState } = alphaTab.synth;
 
-  /** 使用不會真的發聲的音訊輸出，讓播放器能在 Node 裡執行。 */
+  /** 使用不會真的發聲的音訊輸出，讓播放器能在 Node 裡執行；render() 代替音效卡向播放器要聲音。 */
   function createPlayer() {
-    const never = { on: () => () => {}, off: () => {} };
     const doNothing = () => {};
-    return new alphaTab.synth.AlphaSynth(
+    let requestSamples = doNothing;
+    let reportPlayed: (count: number) => void = doNothing;
+    let left: number[] = [];
+    const player = new alphaTab.synth.AlphaSynth(
       {
         sampleRate: SAMPLE_RATE,
         ready: { on: (callback: () => void) => (callback(), doNothing), off: doNothing },
-        samplesPlayed: never,
-        sampleRequest: never,
+        samplesPlayed: { on: (callback: (count: number) => void) => ((reportPlayed = callback), doNothing), off: doNothing },
+        sampleRequest: { on: (callback: () => void) => ((requestSamples = callback), doNothing), off: doNothing },
         open: doNothing,
         play: doNothing,
         pause: doNothing,
         destroy: doNothing,
-        addSamples: doNothing,
+        addSamples: (samples: Float32Array) => {
+          for (let i = 0; i < samples.length; i += 2) left.push(samples[i]!);
+        },
         resetSamples: doNothing,
         activate: doNothing,
         enumerateOutputDevices: () => Promise.resolve([]),
@@ -249,17 +253,28 @@ describe('播放器', () => {
       },
       500,
     );
+    const render = (seconds: number): Float32Array => {
+      left = [];
+      while (left.length < seconds * SAMPLE_RATE) {
+        const before = left.length;
+        requestSamples();
+        if (left.length === before) break;
+        reportPlayed(left.length - before);
+      }
+      return Float32Array.from(left);
+    };
+    return { player, render };
   }
 
-  function createLoadedPlayer() {
-    const player = createPlayer();
+  function createLoadedPlayer(score = parse(TWO_BARS)) {
+    const { player, render } = createPlayer();
     player.loadSoundFont(soundFont, false);
-    player.loadMidiFile(toMidi(parse(TWO_BARS)));
-    return player;
+    player.loadMidiFile(toMidi(score));
+    return { player, render };
   }
 
   it('音色檔載入前就會送出「已暫停」的狀態', () => {
-    const player = createPlayer();
+    const { player } = createPlayer();
     const states: number[] = [];
     player.stateChanged.on(({ state }) => states.push(state));
     expect(player.isReadyForPlayback).toBe(false);
@@ -267,7 +282,7 @@ describe('播放器', () => {
   });
 
   it('播放中重新載入 MIDI 會停止並回到開頭，但保留節拍器音量', () => {
-    const player = createLoadedPlayer();
+    const { player } = createLoadedPlayer();
     player.metronomeVolume = 0.5;
     player.play();
     player.tickPosition = 3 * BEAT;
@@ -279,9 +294,46 @@ describe('播放器', () => {
     expect(player.metronomeVolume).toBe(0.5);
   });
 
+  it('循環播放部分小節時，接點前後的拍點間隔不變，也不會離開播放狀態', () => {
+    const { player, render } = createLoadedPlayer(parse(`${TWO_BARS} | r.1`));
+    let rounds = 0;
+    player.finished.on(() => rounds++);
+    player.metronomeVolume = 1;
+    player.setChannelMute(0, true);
+    player.playbackRange = { startTick: 4 * BEAT, endTick: 8 * BEAT };
+    player.isLooping = true;
+    player.play();
+    // 120 BPM：4 拍為 2 秒。取三輪，在第四輪開始前停止
+    const beats = soundsIn(render(5.9)).map(({ beat }) => beat);
+    expect(beats).toHaveLength(12);
+    beats.slice(1).forEach((beat, index) => expect(beat - beats[index]!).toBeCloseTo(1, 1));
+    expect(rounds).toBeGreaterThanOrEqual(2);
+    expect(player.state).toBe(PlayerState.Playing);
+  });
+
+  it('播放中可以各自靜音與調整音量', () => {
+    const { player, render } = createLoadedPlayer(
+      parse('\\track "A" 0.2.1 | 0.2.1 | 0.2.1 | 0.2.1 | 0.2.1\n\\track "D" { instrument percussion } \\articulation defaults ' + Array(5).fill('KickHit.4 KickHit.4 KickHit.4 KickHit.4').join(' | ')),
+    );
+    const peak = () => {
+      render(0.5); // 等前一個狀態的尾音結束
+      return render(1).reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+    };
+    player.play();
+    player.setChannelMute(0, true);
+    const drums = peak();
+    expect(drums).toBeGreaterThan(0.01);
+    player.setChannelVolume(DRUM_CHANNEL, 0.5);
+    expect(peak() / drums).toBeCloseTo(0.5, 1);
+    player.setChannelMute(DRUM_CHANNEL, true);
+    expect(peak()).toBeLessThan(0.005);
+    player.setChannelMute(0, false);
+    expect(peak()).toBeGreaterThan(0.01);
+  });
+
   it('已載入時訂閱 midiLoaded，會立刻觸發一次', () => {
     let calls = 0;
-    createLoadedPlayer().midiLoaded.on(() => calls++);
+    createLoadedPlayer().player.midiLoaded.on(() => calls++);
     expect(calls).toBe(1);
   });
 });
