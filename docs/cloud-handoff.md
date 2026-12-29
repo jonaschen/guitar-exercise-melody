@@ -1,7 +1,7 @@
 # 雲端 Claude Code 交接文件
 
 - 更新日期：2026-12-29
-- 接手起點：Sprint 1 的 US-01；EN-02 等 Product Owner 試聽
+- 接手起點：Sprint 1 的 US-02；EN-02 等 Product Owner 試聽
 
 第 1 節給 Product Owner（你），第 2 節以後給接手的 Claude Code。
 
@@ -13,14 +13,14 @@
 
    ```text
    請先讀 CLAUDE.md 和 docs/cloud-handoff.md，再讀 docs/design.md 與 docs/backlog.md。
-   我已確認 backlog 的順序與驗收條件，請開始 Sprint 1 的 US-01。
+   我已確認 backlog 的順序與驗收條件，請開始 Sprint 1 的 US-02。
    依照 TDD 進行，只做這一個 Story。完成後推到分支，用繁體中文告訴我做了什麼、怎麼驗收。
    ```
 
    第二句代表你同意 [backlog](backlog.md) 的內容。還沒看過的話，請先看完再貼。
 
 4. 完成後 Claude 會建立 PR，CI 通過就合併，不必等你操作。合併後從 `main` 下載試用。
-5. 想從新的對話繼續時，把 `US-01` 換成下一個編號。
+5. 想從新的對話繼續時，把 `US-02` 換成下一個編號。
 
 ### 試用後要修改
 
