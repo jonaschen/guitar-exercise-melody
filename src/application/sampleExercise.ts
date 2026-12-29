@@ -1,6 +1,6 @@
 import type { Bar, ChordEvent, Exercise, MelodyEvent } from '../domain/exercise';
 import { pitchAt, type StringNo, type Voicing } from '../domain/fretboard';
-import { durationOf, type NoteValue } from '../domain/time';
+import { inSequence, type NoteValue } from '../domain/time';
 
 /**
  * 設計規劃 7.2 的固定曲子：流行、初階、G 調、80 BPM、4 小節。
@@ -8,16 +8,6 @@ import { durationOf, type NoteValue } from '../domain/time';
  */
 const plain = (base: NoteValue['base']): NoteValue => ({ base, dotted: false, triplet: false });
 const [half, quarter, eighth] = [plain(2), plain(4), plain(8)];
-
-/** 依序排列，自動算出每個事件的起點。 */
-function inSequence<T extends { value: NoteValue }>(events: T[]): (T & { start: number })[] {
-  let next = 0;
-  return events.map((event) => {
-    const start = next;
-    next += durationOf(event.value);
-    return { ...event, start };
-  });
-}
 
 const note = (string: StringNo, fret: number, value: NoteValue) => {
   const position = { string, fret };
@@ -65,6 +55,7 @@ export const sampleExercise: Exercise = {
     melodyGoal: 'none',
     seed: 0,
   },
+  generatorVersion: 'sample',
   bars: chords.map((chord, index) => ({
     melody: melodies[index]!,
     chords: strumTwice(chord),

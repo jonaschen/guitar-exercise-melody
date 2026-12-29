@@ -1,9 +1,16 @@
-import type { FretPosition, MidiPitch, Voicing } from './fretboard';
+import type { FretPosition, FretRange, MidiPitch, Voicing } from './fretboard';
 import type { NoteValue, Tick } from './time';
 
 export type GenreId = 'pop' | 'blues' | 'jazz';
 export type LevelId = 'beginner' | 'intermediate';
 export type PositionId = 'open' | 'fret5' | 'fret7';
+
+/** 各把位使用的格數（設計規劃 5.2）。 */
+export const POSITION_FRETS: Record<PositionId, FretRange> = {
+  open: { min: 0, max: 4 },
+  fret5: { min: 5, max: 8 },
+  fret7: { min: 7, max: 10 },
+};
 
 /** 決定曲子內容的設定；改了就要重新產生。 */
 export interface ExerciseRequest {
@@ -48,5 +55,7 @@ export interface Bar {
 
 export interface Exercise {
   request: ExerciseRequest;
+  /** 產生規則改變時遞增；同一個版本與設定必定得到同一首曲子。 */
+  generatorVersion: string;
   bars: Bar[];
 }

@@ -1,0 +1,146 @@
+import { assert, constantFrom, integer, property, record } from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import type { Exercise, ExerciseRequest } from '../domain/exercise';
+import { findViolations } from '../domain/exerciseRules';
+import { chordTones, parseChord } from '../domain/harmony';
+import { durationOf } from '../domain/time';
+import { generateExercise } from './generateExercise';
+
+const REQUEST: ExerciseRequest = {
+  genre: 'pop',
+  level: 'beginner',
+  key: 'G',
+  tempo: 80,
+  barCount: 4,
+  chordVoicing: 'open',
+  chordColor: 'triad',
+  position: 'open',
+  melodyGoal: 'none',
+  seed: 0,
+};
+const SEEDS = Array.from({ length: 50 }, (_, seed) => seed);
+
+function generate(change: Partial<ExerciseRequest> = {}): Exercise {
+  const result = generateExercise({ ...REQUEST, ...change });
+  if (!result.ok) throw new Error(result.reason);
+  return result.exercise;
+}
+
+const anyRequest = record({
+  key: constantFrom('G', 'D', 'A'),
+  tempo: integer({ min: 60, max: 90 }),
+  barCount: constantFrom(4, 8),
+  seed: integer(),
+});
+const forAnyRequest = (check: (exercise: Exercise, change: Partial<ExerciseRequest>) => void) =>
+  // 固定 fast-check 自己的 seed，測試結果才能重現
+  assert(property(anyRequest, (change) => check(generate(change), change)), { numRuns: 300, seed: 20261229 });
+
+const pitchesOf = (exercise: Exercise) =>
+  exercise.bars.flatMap((bar) => bar.melody.flatMap((event) => (event.kind === 'note' ? [event.pitch] : [])));
+
+describe('generateExercise：流行、初階', () => {
+  it('任意設定與 seed 都符合設計規劃 4.3 的不變條件', async () => {
+    await forAnyRequest((exercise, { barCount }) => {
+      expect(findViolations(exercise)).toEqual([]);
+      expect(exercise.bars).toHaveLength(barCount!);
+    });
+  });
+
+  it('只出現全、二分、四分、八分音符與休止符', async () => {
+    await forAnyRequest((exercise) => {
+      for (const { value } of exercise.bars.flatMap((bar) => bar.melody)) {
+        expect([1, 2, 4, 8]).toContain(value.base);
+        expect(value.dotted || value.triplet).toBe(false);
+      }
+    });
+  });
+
+  it('相鄰音不超過 7 半音，格數在 0–4', async () => {
+    await forAnyRequest((exercise) => {
+      const pitches = pitchesOf(exercise);
+      pitches.slice(1).forEach((pitch, index) => {
+        expect(Math.abs(pitch - pitches[index]!)).toBeLessThanOrEqual(7);
+      });
+      for (const event of exercise.bars.flatMap((bar) => bar.melody)) {
+        if (event.kind === 'note') expect(event.position.fret).toBeLessThanOrEqual(4);
+      }
+    });
+  });
+
+  it('每小節第 1 拍若是音符，必為該小節和弦的組成音', async () => {
+    await forAnyRequest((exercise) => {
+      for (const { melody, chords } of exercise.bars) {
+        const first = melody[0]!;
+        if (first.kind === 'note') {
+          expect(chordTones(parseChord(chords[0]!.symbol))).toContain(first.pitch % 12);
+        }
+      }
+    });
+  });
+
+  it('沒有切分：長於半拍的音都從正拍開始', async () => {
+    await forAnyRequest((exercise) => {
+      for (const { start, value } of exercise.bars.flatMap((bar) => bar.melody)) {
+        if (durationOf(value) > 480) expect(start % 960).toBe(0);
+      }
+    });
+  });
+
+  it('同一個音最多連續三次', async () => {
+    await forAnyRequest((exercise) => {
+      const pitches = pitchesOf(exercise);
+      pitches.slice(3).forEach((pitch, index) => {
+        expect(pitches.slice(index, index + 3).every((earlier) => earlier === pitch)).toBe(false);
+      });
+    });
+  });
+
+  it('相同設定與 seed 的結果完全相同，50 個不同的 seed 得到 50 首不同的曲子', () => {
+    const songs = SEEDS.map((seed) => generate({ seed }));
+    expect(SEEDS.map((seed) => generate({ seed }))).toEqual(songs);
+    expect(new Set(songs.map((song) => JSON.stringify(song.bars))).size).toBe(SEEDS.length);
+  });
+
+  it('固定 seed 的結果沒有改變；刻意修改規則時，遞增產生器版本並更新快照', () => {
+    const bars = generate({ seed: 2 }).bars.map(({ chords, melody }) => {
+      const notes = melody.map((event) => {
+        const what = event.kind === 'note' ? `${event.position.string}弦${event.position.fret}` : '休止';
+        return `${what}/${event.value.base}`;
+      });
+      return `${chords[0]!.symbol}: ${notes.join(' ')}`;
+    });
+    expect(bars).toMatchInlineSnapshot(`
+      [
+        "G: 2弦3/8 1弦0/8 2弦3/4 2弦0/8 2弦3/8 3弦2/4",
+        "C: 2弦1/8 3弦2/8 2弦0/4 2弦3/4 2弦1/4",
+        "D: 3弦2/8 2弦0/8 3弦2/4 2弦3/8 3弦0/8 2弦0/4",
+        "G: 3弦0/4 4弦2/4 3弦0/2",
+      ]
+    `);
+  });
+
+  it('保留原本的設定與產生器版本', () => {
+    const exercise = generate({ seed: 12 });
+    expect(exercise.request).toEqual({ ...REQUEST, seed: 12 });
+    expect(exercise.generatorVersion).toBe('1');
+  });
+});
+
+describe('generateExercise：無法產生', () => {
+  it.each([
+    ['尚未提供的曲風', { genre: 'jazz' as const }, '曲風'],
+    ['尚未提供的程度', { level: 'intermediate' as const }, '程度'],
+    ['開放和弦彈不了的調', { key: 'E' }, 'E'],
+    ['不是調的名稱', { key: 'H' }, 'H'],
+    ['初階不能用封閉和弦', { chordVoicing: 'barre' as const }, '和弦按法'],
+    ['尚未提供的和弦色彩', { chordColor: 'seventh' as const }, '和弦色彩'],
+    ['初階只有開放把位', { position: 'fret5' as const }, '把位'],
+    ['尚未提供的旋律目標', { melodyGoal: 'legato' as const }, '旋律目標'],
+    ['速度超出初階範圍', { tempo: 120 }, '60–90'],
+    ['小節數不符', { barCount: 5 }, '4、8'],
+  ])('%s：回傳原因，不會丟出例外', (_name, change, mentioned) => {
+    const result = generateExercise({ ...REQUEST, ...change });
+    expect(result).toEqual({ ok: false, reason: expect.stringContaining(mentioned) as string });
+  });
+});

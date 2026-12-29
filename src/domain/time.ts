@@ -12,6 +12,16 @@ export interface NoteValue {
   triplet: boolean;
 }
 
+/** 依序排列，自動算出每個事件的起點。 */
+export function inSequence<T extends { value: NoteValue }>(events: readonly T[]): (T & { start: Tick })[] {
+  let next = 0;
+  return events.map((event) => {
+    const start = next;
+    next += durationOf(event.value);
+    return { ...event, start };
+  });
+}
+
 export function durationOf({ base, dotted, triplet }: NoteValue): Tick {
   const plain = BAR_TICKS / base;
   const withDot = dotted ? (plain * 3) / 2 : plain;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chordSymbol, chordTones, majorScale, pitchClassOf } from './harmony';
+import { chordSymbol, chordTones, majorScale, parseChord, pitchClassOf } from './harmony';
 
 describe('pitchClassOf', () => {
   it.each([
@@ -41,5 +41,13 @@ describe('和弦', () => {
     const chord = { root: 'E', quality: 'minor' } as const;
     expect(chordSymbol(chord)).toBe('Em');
     expect(chordTones(chord)).toEqual([4, 7, 11]); // E G B
+  });
+
+  it.each(['G', 'F#', 'Bb', 'Em', 'C#m'])('由名稱 %s 還原成和弦，再轉回來相同', (symbol) => {
+    expect(chordSymbol(parseChord(symbol))).toBe(symbol);
+  });
+
+  it('不認得的和弦名稱會說明', () => {
+    expect(() => parseChord('Gsus4')).toThrow('Gsus4');
   });
 });

@@ -1,0 +1,114 @@
+import { positionsFor, type FretRange, type MidiPitch } from '../domain/fretboard';
+import { chordTones, majorScale, pitchClassOf, type Chord } from '../domain/harmony';
+import { inSequence, TICKS_PER_QUARTER } from '../domain/time';
+import type { RhythmPattern, ScaleDegree } from './genreProfile';
+import type { Random } from './random';
+
+export interface MelodyOptions {
+  key: string;
+  scaleDegrees: readonly ScaleDegree[];
+  /** 每小節一個和弦與一種節奏 */
+  chords: readonly Chord[];
+  rhythm: readonly RhythmPattern[];
+  frets: FretRange;
+  maxLeap: number;
+}
+
+/** 選音的偏好。數字越大越常出現，依試聽結果調整。 */
+const TASTE = {
+  /** 旋律只用第 1 到 4 弦，低音留給和弦 */
+  lowestString: 4,
+  /** 與前一音差幾個半音的權重；沒列出的用 wideLeap */
+  intervals: [0.6, 4, 5, 3, 2.5, 1.2, 0.2, 0.6],
+  wideLeap: 0.2,
+  /** 第 3 拍與其他位置的和弦音加權 */
+  strongBeatChordTone: 4,
+  chordTone: 1.5,
+  /** 大跳（5 半音以上）之後，反向級進與同向前進的加權 */
+  leap: 5,
+  turnBack: 3,
+  keepGoing: 0.3,
+  /** 離音域中央多遠時開始變少，單位為半音 */
+  spread: 6,
+} as const;
+
+/** 每小節的音高，休止為 null。走到沒有音可選時回傳 null，由呼叫端重選。 */
+export function generateMelody(options: MelodyOptions, random: Random): (MidiPitch | null)[][] | null {
+  const { key, scaleDegrees, chords, rhythm, maxLeap } = options;
+  const scale = majorScale(key);
+  const scaleTones = scaleDegrees.map((degree) => pitchClassOf(scale[degree - 1]!));
+  const range = melodyRange(options.frets);
+  const center = (range[0]! + range.at(-1)!) / 2;
+  const lastNote = rhythm.flat().filter(({ rest }) => !rest).length - 1;
+
+  const played: MidiPitch[] = [];
+  const bars: (MidiPitch | null)[][] = [];
+  for (const [bar, pattern] of rhythm.entries()) {
+    const chord = chordTones(chords[bar]!);
+    const pitches: (MidiPitch | null)[] = [];
+    for (const { start, rest } of inSequence(pattern)) {
+      if (rest) {
+        pitches.push(null);
+        continue;
+      }
+      const targets =
+        played.length === lastNote ? closingTones(chord, scaleTones[0]!) : start === 0 ? chord : [...scaleTones, ...chord];
+      const weights = range.map((pitch) =>
+        targets.includes(pitch % 12) && fits(pitch, played, maxLeap)
+          ? preference(pitch, played, center) * chordToneWeight(chord.includes(pitch % 12), start)
+          : 0,
+      );
+      const pitch = pickWeighted(range, weights, random);
+      if (pitch === null) return null;
+      played.push(pitch);
+      pitches.push(pitch);
+    }
+    bars.push(pitches);
+  }
+  return bars;
+}
+
+/** 把位內旋律可用的音，由低到高。 */
+const melodyRange = (frets: FretRange): MidiPitch[] =>
+  Array.from({ length: 128 }, (_, pitch) => pitch).filter((pitch) =>
+    positionsFor(pitch, frets).some(({ string }) => string <= TASTE.lowestString),
+  );
+
+/** 最後一個音停在主音，聽起來才像結束；和弦不含主音時停在和弦音。 */
+const closingTones = (chord: number[], tonic: number) => (chord.includes(tonic) ? [tonic] : chord);
+
+/** 不超過最大跳進，也不連續四次彈同一個音。 */
+function fits(pitch: MidiPitch, played: MidiPitch[], maxLeap: number): boolean {
+  const previous = played.at(-1);
+  if (previous === undefined) return true;
+  const repeated = played.length >= 3 && played.slice(-3).every((earlier) => earlier === pitch);
+  return Math.abs(pitch - previous) <= maxLeap && !repeated;
+}
+
+function preference(pitch: MidiPitch, played: MidiPitch[], center: number): number {
+  const nearCenter = Math.exp(-(((pitch - center) / TASTE.spread) ** 2) / 2);
+  const [beforePrevious, previous] = [played.at(-2), played.at(-1)];
+  if (previous === undefined) return nearCenter;
+  const step = pitch - previous;
+  const smoothness = TASTE.intervals[Math.abs(step)] ?? TASTE.wideLeap;
+  const lastStep = beforePrevious === undefined ? 0 : previous - beforePrevious;
+  if (Math.abs(lastStep) < TASTE.leap || step === 0) return nearCenter * smoothness;
+  const sameDirection = Math.sign(step) === Math.sign(lastStep);
+  return nearCenter * smoothness * (sameDirection ? TASTE.keepGoing : TASTE.turnBack);
+}
+
+const chordToneWeight = (isChordTone: boolean, start: number) => {
+  if (!isChordTone) return 1;
+  return start === 2 * TICKS_PER_QUARTER ? TASTE.strongBeatChordTone : TASTE.chordTone;
+};
+
+function pickWeighted<T>(items: readonly T[], weights: readonly number[], random: Random): T | null {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  if (total === 0) return null;
+  let remaining = random() * total;
+  for (const [index, weight] of weights.entries()) {
+    remaining -= weight;
+    if (weight > 0 && remaining < 0) return items[index]!;
+  }
+  return items[weights.findLastIndex((weight) => weight > 0)]!;
+}
