@@ -29,11 +29,33 @@ function parse(tex: string) {
   return importer.readScore();
 }
 
-function toMidi(score: Score, settings = new alphaTab.Settings()): MidiFile {
+function generate(score: Score, settings = new alphaTab.Settings()) {
   const midi = new MidiFile();
   const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midi);
-  new alphaTab.midi.MidiFileGenerator(score, settings, handler).generate();
-  return midi;
+  const generator = new alphaTab.midi.MidiFileGenerator(score, settings, handler);
+  generator.generate();
+  return { midi, cursorLookup: generator.tickLookup };
+}
+
+const toMidi = (score: Score, settings?: alphaTab.Settings): MidiFile => generate(score, settings).midi;
+
+/** 設計規劃 6.3：產生播放資料時暫時改變每一拍的播放時間，之後還原。這裡固定用 SR 3.0。 */
+function generateSwung(score: Score) {
+  const swing = (tick: number) => (tick % BEAT === 480 ? tick + 240 : tick);
+  const beats = score.tracks.flatMap((track) =>
+    track.staves.flatMap((staff) => staff.bars.flatMap((bar) => bar.voices.flatMap((voice) => voice.beats))),
+  );
+  const original = beats.map((beat) => ({ beat, start: beat.playbackStart, duration: beat.playbackDuration }));
+  for (const { beat, start, duration } of original) {
+    beat.playbackStart = swing(start);
+    beat.playbackDuration = swing(start + duration) - swing(start);
+  }
+  const generated = generate(score);
+  for (const { beat, start, duration } of original) {
+    beat.playbackStart = start;
+    beat.playbackDuration = duration;
+  }
+  return generated;
 }
 
 const eventsOf = (midi: MidiFile) => midi.tracks.flatMap((track) => track.events);
@@ -156,25 +178,48 @@ describe('播放資料', () => {
     expect(starts.at(-1)).toBe(3 * BEAT + 480); // 沒有移動
   });
 
-  it('自行平移反拍後，聲音位置跟著改變，三連音不受影響', () => {
+  it('改變每一拍的播放時間後，聲音位置跟著改變，三連音不受影響', () => {
     // 第 1 小節的音在反拍（480 tick），第 2 小節的音在三連音第二個位置（320 tick）
     const score = parse(
       '\\tempo 120 \\ts (4 4) r.8 0.2.8 r.2 {d} | r.8 {tu 3} 0.2.8 {tu 3} r.8 {tu 3} r.2 {d}',
     );
-    const midi = toMidi(score);
     // 樂器起音有固定的延遲，所以比較平移前後的差，不看絕對位置
-    const heard = () => soundsIn(synthesize(midi, 'music'), 0.8).map(({ beat }) => beat);
-    const before = heard();
+    const heard = (midi: MidiFile) => soundsIn(synthesize(midi, 'music'), 0.8).map(({ beat }) => beat);
+    const before = heard(toMidi(score));
+    const after = heard(generateSwung(score).midi);
     expect(before).toHaveLength(2);
-
-    for (const event of eventsOf(midi)) {
-      const isNote = event instanceof NoteOnEvent || event instanceof NoteOffEvent;
-      if (isNote && event.tick % BEAT === 480) event.tick += 240; // SR 3.0
-    }
-    const after = heard();
     expect(after).toHaveLength(2);
     expect(after[0]! - before[0]!).toBeCloseTo(0.25, 2);
     expect(after[1]! - before[1]!).toBeCloseTo(0, 2);
+  });
+
+  it('改變每一拍的播放時間後，音的起訖與游標一起移動，包含附點四分後的八分音符', () => {
+    const score = parse('\\ts (4 4) 0.2.8 3.2.8 0.2.4 {d} 3.2.8 0.2.4');
+    const { midi, cursorLookup } = generateSwung(score);
+    const starts = [0, 720, 960, 2640, 2880];
+    expect(noteStarts(midi)).toEqual(starts);
+    expect(
+      eventsOf(midi)
+        .filter((event) => event instanceof NoteOffEvent)
+        .map((event) => event.tick),
+    ).toEqual([...starts.slice(1), 4 * BEAT]);
+    const beats = score.tracks[0]!.staves[0]!.bars[0]!.voices[0]!.beats;
+    expect(beats.map((beat) => cursorLookup.getBeatStart(beat))).toEqual(starts);
+  });
+
+  it('改變每一拍的播放時間後，刷弦各弦的先後間隔不變', () => {
+    const score = parse('\\ts (4 4) r.8 (0.1 0.2 0.3 2.4).8 {bd 60} r.4 r.2');
+    expect(noteStarts(toMidi(score))).toEqual([480, 500, 520, 540]);
+    expect(noteStarts(generateSwung(score).midi)).toEqual([720, 740, 760, 780]);
+  });
+
+  it('游標會沿用重新載入前的查詢結果，所以改搖擺率後要重新繪譜', () => {
+    const score = parse('\\ts (4 4) 0.2.8 3.2.8 0.2.8 3.2.8 0.2.2');
+    const track = new Set([0]);
+    const previous = generate(score).cursorLookup.findBeat(track, 0);
+    const { cursorLookup } = generateSwung(score);
+    expect(cursorLookup.findBeat(track, 500)!.start).toBe(0);
+    expect(cursorLookup.findBeat(track, 500, previous)!.start).toBe(480); // 舊的位置
   });
 });
 
