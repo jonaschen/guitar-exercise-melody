@@ -1,0 +1,141 @@
+import * as alphaTab from '@coderline/alphatab';
+import { describe, expect, it } from 'vitest';
+import { sampleExercise } from '../../application/sampleExercise';
+import type { Bar, Exercise } from '../../domain/exercise';
+import { pitchAt, STRING_NUMBERS } from '../../domain/fretboard';
+import { BAR_TICKS, durationOf, type NoteValue } from '../../domain/time';
+import { toAlphaTex, TRACK } from './toAlphaTex';
+
+/** 用真正的 AlphaTab 解析，確認它理解的內容和我們的資料一致。 */
+function parse(exercise: Exercise) {
+  const importer = new alphaTab.importer.AlphaTexImporter();
+  importer.logErrors = true;
+  importer.initFromString(toAlphaTex(exercise), new alphaTab.Settings());
+  const score = importer.readScore();
+  const diagnostics = [
+    ...importer.lexerDiagnostics,
+    ...importer.parserDiagnostics,
+    ...importer.semanticDiagnostics,
+  ].map((d) => d.message);
+  const beats = (track: number) =>
+    score.tracks[track]!.staves[0]!.bars.flatMap((bar) => bar.voices[0]!.beats);
+  return { score, diagnostics, beats };
+}
+
+type ParsedBeat = ReturnType<ReturnType<typeof parse>['beats']>[number];
+
+/** AlphaTab 的弦號由低音弦算起，和我們（與 AlphaTex）相反。 */
+const notesOf = (beat: ParsedBeat) =>
+  beat.notes
+    .map((note) => ({ string: 7 - note.string, fret: note.fret, pitch: note.realValue }))
+    .sort((a, b) => a.string - b.string);
+
+const melodyOf = (exercise: Exercise) =>
+  exercise.bars.flatMap((bar, index) =>
+    bar.melody.map((event) => ({
+      start: index * BAR_TICKS + event.start,
+      duration: durationOf(event.value),
+      notes: event.kind === 'note' ? [{ ...event.position, pitch: event.pitch }] : [],
+    })),
+  );
+
+const parsedMelodyOf = (beats: ParsedBeat[]) =>
+  beats.map((beat) => ({
+    start: beat.absolutePlaybackStart,
+    duration: beat.playbackDuration,
+    notes: notesOf(beat),
+  }));
+
+describe('toAlphaTex：固定曲子', () => {
+  const { score, diagnostics, beats } = parse(sampleExercise);
+
+  it('解析後沒有任何診斷訊息', () => {
+    expect(diagnostics).toEqual([]);
+  });
+
+  it('三條音軌的小節數都和輸入一致', () => {
+    expect(score.tracks.map((track) => track.staves[0]!.bars.length)).toEqual([4, 4, 4]);
+  });
+
+  it('速度、調號與拍號一致', () => {
+    expect(score.tempo).toBe(80);
+    const [masterBar] = score.masterBars;
+    expect([masterBar!.timeSignatureNumerator, masterBar!.timeSignatureDenominator]).toEqual([4, 4]);
+    for (const track of [TRACK.melody, TRACK.chords]) {
+      expect(score.tracks[track]!.staves[0]!.bars.map((bar) => bar.keySignature)).toEqual([1, 1, 1, 1]);
+    }
+  });
+
+  it('旋律的起點、時值、弦格與音高一致', () => {
+    expect(parsedMelodyOf(beats(TRACK.melody))).toEqual(melodyOf(sampleExercise));
+  });
+
+  it('和弦的起點與每條弦的音高一致', () => {
+    const expected = sampleExercise.bars.flatMap((bar, index) =>
+      bar.chords.map((chord) => ({
+        start: index * BAR_TICKS + chord.start,
+        notes: STRING_NUMBERS.flatMap((string) => {
+          const fret = chord.voicing[string];
+          return fret === null ? [] : [{ string, fret, pitch: pitchAt({ string, fret }) }];
+        }),
+      })),
+    );
+    expect(
+      beats(TRACK.chords).map((beat) => ({ start: beat.absolutePlaybackStart, notes: notesOf(beat) })),
+    ).toEqual(expected);
+  });
+
+  it('和弦名稱只標在轉換處', () => {
+    expect(beats(TRACK.chords).map((beat) => beat.chord?.name ?? null)).toEqual([
+      'G', null, 'D', null, 'Em', null, 'C', null,
+    ]);
+  });
+
+  it('鼓是大鼓 1、3，小鼓 2、4', () => {
+    const drums = beats(TRACK.drums);
+    expect(drums.map((beat) => beat.absolutePlaybackStart)).toEqual(
+      Array.from({ length: 16 }, (_, beat) => beat * 960),
+    );
+    expect(drums.map((beat) => beat.notes[0]!.realValue)).toEqual(
+      Array.from({ length: 16 }, (_, beat) => (beat % 2 === 0 ? 35 : 38)),
+    );
+  });
+
+  it('旋律顯示五線譜與六線譜，和弦只顯示六線譜', () => {
+    const shown = [TRACK.melody, TRACK.chords].map((track) => {
+      const staff = score.tracks[track]!.staves[0]!;
+      return [staff.showStandardNotation, staff.showTablature];
+    });
+    expect(shown).toEqual([[true, true], [false, true]]);
+  });
+});
+
+describe('toAlphaTex：固定曲子沒用到的時值', () => {
+  const plain = (base: NoteValue['base']): NoteValue => ({ base, dotted: false, triplet: false });
+  const triplet: NoteValue = { base: 8, dotted: false, triplet: true };
+
+  const withRhythm = (values: NoteValue[]): Exercise => {
+    let start = 0;
+    const melody: Bar['melody'] = values.map((value, index) => {
+      const event =
+        index % 3 === 2
+          ? { kind: 'rest' as const, start, value }
+          : { kind: 'note' as const, start, value, position: { string: 1 as const, fret: index % 5 }, pitch: 64 + (index % 5) };
+      start += durationOf(value);
+      return event;
+    });
+    const { chords, drums } = sampleExercise.bars[0]!;
+    return { ...sampleExercise, bars: [{ melody, chords, drums }] };
+  };
+
+  it.each([
+    ['附點與十六分音符', [{ ...plain(4), dotted: true }, plain(8), { ...plain(8), dotted: true }, plain(16), plain(4)]],
+    ['三連音', [triplet, triplet, triplet, plain(4), triplet, triplet, triplet, plain(4)]],
+    ['全音符', [plain(1)]],
+  ])('%s', (_name, values) => {
+    const exercise = withRhythm(values);
+    const { diagnostics, beats } = parse(exercise);
+    expect(diagnostics).toEqual([]);
+    expect(parsedMelodyOf(beats(TRACK.melody))).toEqual(melodyOf(exercise));
+  });
+});

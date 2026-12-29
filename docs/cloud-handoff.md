@@ -1,7 +1,7 @@
 # 雲端 Claude Code 交接文件
 
 - 更新日期：2026-12-29
-- 接手起點：Sprint 0 的 EN-02，專案骨架（EN-01）已完成
+- 接手起點：Sprint 0 的 SP-01；EN-02 等 Product Owner 試聽
 
 第 1 節給 Product Owner（你），第 2 節以後給接手的 Claude Code。
 
@@ -13,14 +13,14 @@
 
    ```text
    請先讀 CLAUDE.md 和 docs/cloud-handoff.md，再讀 docs/design.md 與 docs/backlog.md。
-   我已確認 backlog 的順序與驗收條件，請開始 Sprint 0 的 EN-02。
+   我已確認 backlog 的順序與驗收條件，請開始 Sprint 0 的 SP-01。
    依照 TDD 進行，只做這一個 Story。完成後推到分支，用繁體中文告訴我做了什麼、怎麼驗收。
    ```
 
    第二句代表你同意 [backlog](backlog.md) 的內容。還沒看過的話，請先看完再貼。
 
 4. 完成後在畫面的 **Changes** 卡片按 **Create PR**，CI 通過、你也驗收後再合併。
-5. 下一個 Story 開新的對話，把 `EN-02` 換成下一個編號。
+5. 下一個 Story 開新的對話，把 `SP-01` 換成下一個編號。
 
 **不需要上傳 skill。** 需要的規則都在 repo 裡，雲端會自動讀到。
 
@@ -33,7 +33,8 @@
 | 設計規劃與 backlog | 完成，已 review 一輪 |
 | Product Owner 確認 backlog | 以第 1 節的開工訊息為準 |
 | 專案骨架、CI、套件設定 | EN-01 完成，指令見 [CLAUDE.md](../CLAUDE.md) |
-| AlphaTab 可行性 | Node 中已驗證；瀏覽器內尚未驗證 |
+| 固定曲子顯示並播放 | EN-02 自動測試通過，等 Product Owner 試聽 |
+| AlphaTab 可行性 | 顯示、播放與游標已在瀏覽器驗證；其餘見 SP-01 至 SP-03 |
 
 已經決定、不需要再問的事：
 

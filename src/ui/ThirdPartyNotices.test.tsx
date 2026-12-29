@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { App } from './App';
+import { ThirdPartyNotices } from './ThirdPartyNotices';
 
 afterEach(cleanup);
 
@@ -11,7 +11,7 @@ describe('第三方授權聲明', () => {
     ['Bravura', 'SIL OFL 1.1'],
     ['React', 'MIT'],
   ])('列出 %s、它的授權（%s）、著作權人與原始專案', (name, license) => {
-    render(<App />);
+    render(<ThirdPartyNotices />);
 
     const notices = screen.getByRole('contentinfo', { name: '第三方授權' });
     const item = within(notices)
