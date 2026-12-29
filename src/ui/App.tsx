@@ -3,7 +3,7 @@ import './app.css';
 import { DEFAULT_SETTINGS, type ExerciseStudio } from '../application/exerciseStudio';
 import type { Transport } from '../application/ports';
 import { describeExercise } from './labels';
-import { PlayControl } from './PlayControl';
+import { PlaybackBar } from './PlaybackBar';
 import { ScorePanel } from './ScorePanel';
 import { SettingsPanel } from './SettingsPanel';
 import { ThirdPartyNotices } from './ThirdPartyNotices';
@@ -28,7 +28,7 @@ export function App({ scoreSurface, studio, transport }: AppProps) {
           <div>
             {exercise && <h2>{describeExercise(exercise.request)}</h2>}
             {problem && <p role="alert">無法產生練習曲：{problem}</p>}
-            <PlayControl transport={transport} />
+            <PlaybackBar transport={transport} tempo={(exercise?.request ?? DEFAULT_SETTINGS).tempo} />
             <ScorePanel surface={scoreSurface} />
           </div>
         </div>

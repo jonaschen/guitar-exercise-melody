@@ -79,3 +79,83 @@ test('音色檔載入失敗時會說明', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('音色檔載入失敗');
   await expect(playButton(page)).toBeDisabled();
 });
+
+test('停止後回到曲首', async ({ page }) => {
+  await page.goto('/');
+  await expect(playButton(page)).toBeEnabled();
+  const start = await cursorX(page);
+  await playButton(page).click();
+  await expectCursorPast(page, start + 100);
+  await page.getByRole('button', { name: '停止' }).click();
+  await expect(playButton(page)).toBeVisible();
+  await expect.poll(() => cursorX(page)).toBe(start);
+});
+
+test('空白鍵可播放與暫停，用滑鼠產生新曲之後也一樣', async ({ page }) => {
+  await page.goto('/');
+  await expect(playButton(page)).toBeEnabled();
+  const summary = page.getByRole('heading', { level: 2 });
+  await page.getByRole('radio', { name: 'D', exact: true }).check();
+  await page.getByRole('button', { name: '產生練習曲' }).click();
+  await expect(summary).toContainText('D 大調');
+  await page.getByRole('radio', { name: 'A', exact: true }).check();
+  await page.getByRole('button', { name: '產生練習曲' }).hover();
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(summary).toContainText('A 大調');
+
+  await page.getByRole('radio', { name: 'G', exact: true }).check(); // 若誤觸產生鈕，標題會變成 G
+  await page.getByRole('button', { name: '產生練習曲' }).focus();
+  await page.keyboard.press('Space');
+  await expect(pauseButton(page)).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(playButton(page)).toBeVisible();
+  await expect(summary).toContainText('A 大調');
+});
+
+test('播放中調速立即生效，不會中斷', async ({ page }) => {
+  await page.goto('/');
+  await expect(playButton(page)).toBeEnabled();
+  const speed = page.getByRole('slider', { name: '播放速度' });
+  await speed.fill('50');
+  const start = await cursorX(page);
+  await playButton(page).click();
+  /** 游標再走過約 2.6 拍所花的時間。 */
+  const timeUntil = async (x: number) => {
+    const from = Date.now();
+    await expectCursorPast(page, x);
+    return Date.now() - from;
+  };
+  const slow = await timeUntil(start + 100); // 50% 約 4 秒
+  await speed.fill('120');
+  const fast = await timeUntil(start + 200); // 120% 約 1.7 秒
+  await expect(pauseButton(page)).toBeVisible();
+  expect(fast).toBeLessThan(slow * 0.75);
+});
+
+test('游標換行時自動捲動，不會被播放列遮住；停止後回到第一行', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 560 });
+  await page.goto('/');
+  await expect(playButton(page)).toBeEnabled();
+  await page.getByRole('slider', { name: '播放速度' }).fill('120');
+  /** 目前這一行在播放列以下、視窗以內的比例。 */
+  const visibleShare = () =>
+    page.evaluate(() => {
+      const line = document.querySelector('.at-cursor-bar')!.getBoundingClientRect();
+      const bar = document.querySelector('.playback-bar')!.getBoundingClientRect();
+      return (Math.min(line.bottom, innerHeight) - Math.max(line.top, bar.bottom)) / line.height;
+    });
+  const documentTop = () =>
+    page.evaluate(() => document.querySelector('.at-cursor-bar')!.getBoundingClientRect().top + scrollY);
+
+  await playButton(page).click();
+  await expect.poll(visibleShare).toBeGreaterThan(0.99);
+  const firstLine = await documentTop();
+  await expect.poll(documentTop, { intervals: [100] }).toBeGreaterThan(firstLine + 100); // 換到第二行
+  await expect.poll(visibleShare, { intervals: [50] }).toBeGreaterThan(0.99);
+  await expect(pauseButton(page)).toBeInViewport({ ratio: 1 });
+
+  await page.getByRole('button', { name: '停止' }).click();
+  await expect.poll(documentTop).toBeCloseTo(firstLine, 0);
+  await expect.poll(visibleShare).toBeGreaterThan(0.99);
+});
