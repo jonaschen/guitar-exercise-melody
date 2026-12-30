@@ -9,17 +9,42 @@ import {
   type TransportState,
   type Unsubscribe,
 } from '../../application/ports';
+import {
+  DEFAULT_METRONOME,
+  plannerFor,
+  type PlaybackPlanner,
+  type PracticeFeel,
+} from '../../application/practice';
 import type { Exercise } from '../../domain/exercise';
+import { TICKS_PER_QUARTER } from '../../domain/time';
 import { LineScroller } from './LineScroller';
+import { replaceClicks } from './metronomeEvents';
 import { toAlphaTex, TRACK } from './toAlphaTex';
 
-export class AlphaTabPlayer implements ScoreView, Transport, Mixer {
+/** 重新載入播放資料，或等游標就位時記住的事，之後用來恢復。 */
+interface Resume {
+  tick: number;
+  isPlaying: boolean;
+  /** 恢復後要數拍：原本還沒數完，或剛按下播放 */
+  isCountingIn: boolean;
+  /** 還有幾次載入沒完成；連續切換時可能超過一次 */
+  pending: number;
+}
+
+const afterFrames = (count: number, action: () => void): void => {
+  requestAnimationFrame(() => (count > 1 ? afterFrames(count - 1, action) : action()));
+};
+
+export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel {
   readonly #api: AlphaTabApi;
   readonly #scroller: LineScroller;
   readonly #listeners = new Set<() => void>();
   #loop: BarRange | null = null;
   #mix = DEFAULT_MIX;
   #hasCountIn = COUNT_IN_AT_START;
+  #planner = plannerFor(DEFAULT_METRONOME);
+  #isCountingIn = false;
+  #resume: Resume | null = null;
   #state: TransportState = { status: 'loading', progress: 0 };
 
   /**
@@ -47,13 +72,20 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer {
     });
     this.#api.soundFontLoadFailed.on(() => this.#setState({ status: 'failed' }));
     this.#api.playerReady.on(() => this.#syncPlayback());
-    this.#api.playerStateChanged.on(({ stopped }) => {
+    this.#api.midiLoad.on((midi) => replaceClicks(midi, this.#planner(this.#api.score!.masterBars.length).clicks));
+    // 在 AlphaTab 的事件處理中下的指令，要等處理完才執行，會和之後的設定對調順序，所以等事件結束再恢復
+    this.#api.midiLoaded.on(() => queueMicrotask(() => this.#finishReload()));
+    this.#api.playerStateChanged.on(({ stopped, state }) => {
+      if (this.#resume) return; // 重新載入會短暫停止，之後就恢復
+      // 有預備拍時會送出兩次「播放中」：開始數拍時，以及數完時
+      this.#isCountingIn = state === synth.PlayerState.Playing && this.#hasCountIn && !this.#isPlayingShown();
       this.#syncPlayback();
       if (stopped) this.#showStart();
     });
   }
 
   show(exercise: Exercise): void {
+    this.#resume = null;
     this.setLoop(null);
     this.#scroller.reset();
     // 只畫前兩軌；鼓軌不顯示，但仍在播放資料中
@@ -62,14 +94,27 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer {
 
   play(): void {
     this.#scroller.reset();
-    this.#api.play();
+    if (this.#resume) {
+      const tick = this.#startTick(this.#resume.tick);
+      Object.assign(this.#resume, { tick, isPlaying: true, isCountingIn: this.#hasCountIn });
+      return;
+    }
+    const tick = this.#startTick(this.#api.tickPosition);
+    if (tick === this.#api.tickPosition) {
+      this.#api.play();
+      return;
+    }
+    this.#resume = { tick, isPlaying: true, isCountingIn: true, pending: 0 };
+    this.#returnTo(this.#resume);
   }
 
   pause(): void {
-    this.#api.pause();
+    if (this.#resume) this.#resume.isPlaying = false;
+    else this.#api.pause();
   }
 
   stop(): void {
+    if (this.#resume) Object.assign(this.#resume, { isPlaying: false, tick: 0 });
     this.#api.stop();
   }
 
@@ -84,6 +129,18 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer {
     this.#api.isLooping = range !== null;
     this.#api.playbackRange =
       first && last ? { startTick: first.start, endTick: last.start + last.calculateDuration() } : null;
+  }
+
+  apply(planner: PlaybackPlanner): void {
+    this.#planner = planner;
+    this.#resume ??= {
+      tick: this.#api.tickPosition,
+      isPlaying: this.#isPlaying(),
+      isCountingIn: this.#isCountingIn,
+      pending: 0,
+    };
+    this.#resume.pending++;
+    this.#api.loadMidiForScore();
   }
 
   setCountIn(enabled: boolean): void {
@@ -135,12 +192,53 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer {
     this.#api.countInVolume = this.#hasCountIn ? Math.max(this.#mix.metronome.volume, 0.1) : 0;
   }
 
+  #finishReload(): void {
+    const resume = this.#resume;
+    if (!resume || --resume.pending > 0) return;
+    this.#returnTo(resume);
+  }
+
+  /**
+   * 回到記住的位置，再繼續播放。
+   *
+   * 跳到新位置後，AlphaTab 要過兩個畫格才移動游標；那時如果已經在數拍，它會當作曲子開始了，
+   * 讓游標提早滑走。所以要數拍時，先等游標就位（多等一格，避免剛好同時）。
+   */
+  #returnTo(resume: Resume): void {
+    this.#api.tickPosition = resume.tick;
+    if (!resume.isPlaying || !resume.isCountingIn) return this.#finishResume(resume);
+    afterFrames(3, () => this.#finishResume(resume));
+  }
+
+  #finishResume(resume: Resume): void {
+    // 等待期間可能換了曲子，或又重新載入
+    if (this.#resume !== resume || resume.pending > 0) return;
+    this.#resume = null;
+    if (resume.isPlaying) {
+      // 已經開始彈了就直接接下去，不重新數拍
+      if (!resume.isCountingIn) this.#api.countInVolume = 0;
+      this.#api.play();
+      this.#applyCountIn();
+      this.#isCountingIn = resume.isCountingIn;
+    }
+    this.#syncPlayback();
+  }
+
+  /** 要數拍時從整拍開始，否則暫停在反拍後，數的拍子和曲子會對不上。 */
+  #startTick(tick: number): number {
+    return this.#hasCountIn ? tick - (tick % TICKS_PER_QUARTER) : tick;
+  }
+
   /** 停止與自然播完都會回到曲首，或循環的起點。 */
   #showStart(): void {
     const bar = (this.#loop?.first ?? 1) - 1;
     const firstBeat = this.#api.score?.tracks[TRACK.melody]?.staves[0]?.bars[bar]?.voices[0]?.beats[0];
     const bounds = firstBeat && this.#api.boundsLookup?.findBeat(firstBeat);
     if (bounds) this.#scroller.returnTo(bounds);
+  }
+
+  #isPlayingShown(): boolean {
+    return this.#state.status === 'playing';
   }
 
   #isPlaying(): boolean {

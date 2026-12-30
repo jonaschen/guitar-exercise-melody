@@ -3,6 +3,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
+import type { Click } from '../../domain/playback';
+import { replaceClicks } from './metronomeEvents';
 
 /**
  * 設計規劃 7.1 的契約測試：確認 AlphaTab 仍保有我們依賴的行為。
@@ -65,15 +67,10 @@ const noteStarts = (midi: MidiFile, channel = 0) =>
     .filter((event) => event instanceof NoteOnEvent && event.channel === channel)
     .map((event) => event.tick);
 
-/** 移除原本的節拍器事件，換成指定的位置。 */
-function replaceClicks(midi: MidiFile, clicks: { tick: number; accent: boolean }[]) {
-  for (const track of midi.tracks) {
-    const others = track.events.filter((event) => !(event instanceof AlphaTabMetronomeEvent));
-    track.events.splice(0, track.events.length, ...others);
-  }
-  for (const { tick, accent } of clicks) {
-    midi.addEvent(new AlphaTabMetronomeEvent(0, tick, accent ? 0 : 1, BEAT, 0));
-  }
+/** 換掉節拍器事件後的播放資料。 */
+function withClicks(tex: string, clicks: Click[]) {
+  const midi = toMidi(parse(tex));
+  replaceClicks(midi, clicks);
   return midi;
 }
 
@@ -132,25 +129,25 @@ describe('節拍器', () => {
 
   it('刪除部分事件後，只有留下的會響', () => {
     const clicks = [1, 3, 5, 7].map((beat) => ({ tick: beat * BEAT, accent: false }));
-    const midi = replaceClicks(toMidi(parse(TWO_BARS)), clicks);
+    const midi = withClicks(TWO_BARS, clicks);
     expect(beatsOf(soundsIn(synthesize(midi, 'metronome')))).toEqual([1, 3, 5, 7]);
   });
 
   it('事件全部刪除時，會自動補回整排', () => {
-    const midi = replaceClicks(toMidi(parse(TWO_BARS)), []);
+    const midi = withClicks(TWO_BARS, []);
     expect(beatsOf(soundsIn(synthesize(midi, 'metronome')))).toEqual(beats);
   });
 
   it('可以移到反拍', () => {
     const clicks = [1.5, 5.5].map((beat) => ({ tick: beat * BEAT, accent: false }));
-    const midi = replaceClicks(toMidi(parse(TWO_BARS)), clicks);
+    const midi = withClicks(TWO_BARS, clicks);
     expect(beatsOf(soundsIn(synthesize(midi, 'metronome')))).toEqual([1.5, 5.5]);
   });
 
   it('重音可以取消', () => {
     const peaks = (accentFirst: boolean) => {
       const clicks = [0, 1].map((beat) => ({ tick: beat * BEAT, accent: accentFirst && beat === 0 }));
-      const sounds = soundsIn(synthesize(replaceClicks(toMidi(parse(TWO_BARS)), clicks), 'metronome'));
+      const sounds = soundsIn(synthesize(withClicks(TWO_BARS, clicks), 'metronome'));
       expect(sounds).toHaveLength(2);
       return sounds.map(({ peak }) => peak);
     };
@@ -394,6 +391,36 @@ describe('播放器', () => {
       player.play();
       expect(heard(render(4.4))).toEqual([0, 1, 2, 3, 4, 5, 8]);
     });
+
+    const BARS = 3;
+    const inEveryBar = (beats: number[], accent = false) =>
+      Array.from({ length: BARS }, (_, bar) =>
+        beats.map((beat) => ({ tick: (bar * 4 + beat) * BEAT, accent: accent && beat === 0 })),
+      ).flat();
+    it.each([
+      ['每拍', inEveryBar([0, 1, 2, 3], true)],
+      ['每拍，沒有重音', inEveryBar([0, 1, 2, 3])],
+      ['八分細分', inEveryBar([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], true)],
+      ['八分細分，沒有重音', inEveryBar([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5])],
+      ['只響 2、4', inEveryBar([1, 3])],
+    ])('改寫節拍器事件後（%s），從第 1、2、3、4 拍開始分別數 4、5、6、7 下', (_, clicks) => {
+      const { player, render } = createPlayer();
+      const midi = toMidi(parse(Array(BARS).fill('0.2.1').join(' | ')));
+      replaceClicks(midi, clicks);
+      player.loadSoundFont(soundFont, false);
+      player.loadMidiFile(midi);
+      player.setChannelMute(0, true);
+      player.countInVolume = 1;
+      const counted = [0, 1, 2, 3].map((beat) => {
+        player.tickPosition = beat * BEAT;
+        player.play();
+        const { length } = heard(render(5));
+        player.stop();
+        return length;
+      });
+      expect(counted).toEqual([4, 5, 6, 7]);
+    });
+
 
     it('數到一半暫停，會留在原本的位置', () => {
       const { player, render } = playKicks(2);

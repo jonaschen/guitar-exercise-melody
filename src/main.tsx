@@ -11,6 +11,6 @@ const studio = new ExerciseStudio(player, newSeed);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App scoreSurface={scoreSurface} studio={studio} transport={player} mixer={player} />
+    <App scoreSurface={scoreSurface} studio={studio} transport={player} mixer={player} feel={player} />
   </StrictMode>,
 );

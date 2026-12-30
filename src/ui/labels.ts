@@ -1,4 +1,5 @@
 import type { Part } from '../application/mixer';
+import type { MetronomeMode } from '../application/practice';
 import type { ExerciseRequest, GenreId, LevelId } from '../domain/exercise';
 
 export const GENRE_LABELS: Record<GenreId, string> = { pop: '流行', blues: '藍調', jazz: '爵士' };
@@ -8,6 +9,11 @@ export const PART_LABELS: Record<Part, string> = {
   chords: '和弦',
   drums: '鼓',
   metronome: '節拍器',
+};
+export const METRONOME_LABELS: Record<MetronomeMode, string> = {
+  eighths: '八分細分',
+  beats: '每拍',
+  backbeat: '只響 2、4',
 };
 export const barCountLabel = (barCount: number) => `${barCount} 小節`;
 export const tempoLabel = (tempo: number) => `${tempo} BPM`;

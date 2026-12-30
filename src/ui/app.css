@@ -83,10 +83,11 @@ button {
 .practice-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 32px;
+  gap: 0 24px;
 }
 
-.loop-control {
+.loop-control,
+.metronome {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -192,7 +193,7 @@ h2 {
 
 .choice-group label,
 .mixer label,
-.count-in {
+.toggle {
   display: flex;
   gap: 6px;
   align-items: center;
@@ -202,7 +203,7 @@ h2 {
 
 .choice-group input,
 .mixer label input,
-.count-in input {
+.toggle input {
   width: 18px;
   height: 18px;
   margin: 0;
