@@ -1,7 +1,7 @@
 /** 不分八度的音，C 為 0，往上每半音加 1，範圍 0–11。 */
 export type PitchClass = number;
 
-export type ChordQuality = 'major' | 'minor';
+export type ChordQuality = 'major' | 'minor' | 'dominant7';
 
 export interface Chord {
   /** 音名，例如 `F#`、`Bb` */
@@ -16,6 +16,7 @@ const MAJOR_SCALE_STEPS = [0, 2, 4, 5, 7, 9, 11];
 const CHORDS: Record<ChordQuality, { suffix: string; intervals: number[] }> = {
   major: { suffix: '', intervals: [0, 4, 7] },
   minor: { suffix: 'm', intervals: [0, 3, 7] },
+  dominant7: { suffix: '7', intervals: [0, 4, 7, 10] },
 };
 
 const wrap = (semitones: number): PitchClass => ((semitones % 12) + 12) % 12;

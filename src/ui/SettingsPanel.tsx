@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { optionsFor, type ExerciseSettings } from '../application/exerciseStudio';
+import { optionsFor, withinOptions, type ExerciseSettings } from '../application/exerciseStudio';
 import { ChoiceGroup } from './ChoiceGroup';
 import { RecallForm } from './RecallForm';
 import { useHotkeys } from './useHotkeys';
@@ -16,7 +16,7 @@ export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
   const [settings, setSettings] = useState(initial);
   const tempoId = useId();
   const options = optionsFor(settings.genre, settings.level);
-  const change = (changed: Partial<ExerciseSettings>) => setSettings({ ...settings, ...changed });
+  const change = (changed: Partial<ExerciseSettings>) => setSettings(withinOptions({ ...settings, ...changed }));
   const generateNew = () => onGenerate(settings);
   useHotkeys({ n: generateNew, N: generateNew });
 

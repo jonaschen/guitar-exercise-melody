@@ -1,10 +1,12 @@
-import { assert, constantFrom, integer, property, record } from 'fast-check';
+import { assert, constant, constantFrom, integer, property, record } from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { Exercise, ExerciseRequest } from '../domain/exercise';
+import type { Exercise, ExerciseRequest, GenreId } from '../domain/exercise';
 import { findViolations } from '../domain/exerciseRules';
 import { chordTones, parseChord } from '../domain/harmony';
 import { durationOf } from '../domain/time';
 import { generateExercise } from './generateExercise';
+import { GENRES } from './genres';
+import { optionsFor } from './options';
 
 const REQUEST: ExerciseRequest = {
   genre: 'pop',
@@ -26,20 +28,23 @@ function generate(change: Partial<ExerciseRequest> = {}): Exercise {
   return result.exercise;
 }
 
-const anyRequest = record({
-  key: constantFrom('G', 'D', 'A'),
-  tempo: integer({ min: 60, max: 90 }),
-  barCount: constantFrom(4, 8),
-  seed: integer(),
-});
-const forAnyRequest = (check: (exercise: Exercise, change: Partial<ExerciseRequest>) => void) =>
-  // 固定 fast-check 自己的 seed，測試結果才能重現
-  assert(property(anyRequest, (change) => check(generate(change), change)), { numRuns: 300, seed: 20261229 });
-
 const pitchesOf = (exercise: Exercise) =>
   exercise.bars.flatMap((bar) => bar.melody.flatMap((event) => (event.kind === 'note' ? [event.pitch] : [])));
 
-describe('generateExercise：流行、初階', () => {
+/** 每個曲風都跑同一套；新增曲風時自動套用。 */
+describe.each(Object.keys(GENRES) as GenreId[])('GenreProfile 契約：%s、初階', (genre) => {
+  const { keys, barCounts, tempo } = optionsFor(genre, 'beginner');
+  const anyRequest = record({
+    genre: constant(genre),
+    key: constantFrom(...keys),
+    tempo: integer(tempo),
+    barCount: constantFrom(...barCounts),
+    seed: integer(),
+  });
+  const forAnyRequest = (check: (exercise: Exercise, change: Partial<ExerciseRequest>) => void) =>
+    // 固定 fast-check 自己的 seed，測試結果才能重現
+    assert(property(anyRequest, (change) => check(generate(change), change)), { numRuns: 300, seed: 20261229 });
+
   it('任意設定與 seed 都符合設計規劃 4.3 的不變條件', async () => {
     await forAnyRequest((exercise, { barCount }) => {
       expect(findViolations(exercise)).toEqual([]);
@@ -97,11 +102,15 @@ describe('generateExercise：流行、初階', () => {
   });
 
   it('相同設定與 seed 的結果完全相同，50 個不同的 seed 得到 50 首不同的曲子', () => {
-    const songs = SEEDS.map((seed) => generate({ seed }));
-    expect(SEEDS.map((seed) => generate({ seed }))).toEqual(songs);
+    const change = { genre, key: keys[0]!, barCount: barCounts[0]! };
+    const songs = SEEDS.map((seed) => generate({ ...change, seed }));
+    expect(SEEDS.map((seed) => generate({ ...change, seed }))).toEqual(songs);
     expect(new Set(songs.map((song) => JSON.stringify(song.bars))).size).toBe(SEEDS.length);
   });
 
+});
+
+describe('generateExercise：流行、初階', () => {
   it('固定 seed 的結果沒有改變；刻意修改規則時，遞增產生器版本並更新快照', () => {
     const bars = generate({ seed: 2 }).bars.map(({ chords, melody }) => {
       const notes = melody.map((event) => {
@@ -127,6 +136,18 @@ describe('generateExercise：流行、初階', () => {
   });
 });
 
+describe('generateExercise：藍調、初階', () => {
+  const symbols = (key: string, seed: number) =>
+    generate({ genre: 'blues', key, barCount: 12, seed }).bars.map(({ chords }) => chords[0]!.symbol).join(' ');
+
+  it.each([
+    ['E', 'E7 E7 E7 E7 A7 A7 E7 E7 B7 A7 E7 B7'],
+    ['A', 'A7 A7 A7 A7 D7 D7 A7 A7 E7 D7 A7 E7'],
+  ])('%s 調的 12 小節和弦，每個 seed 都相同', (key, expected) => {
+    for (const seed of SEEDS) expect(symbols(key, seed)).toBe(expected);
+  });
+});
+
 describe('generateExercise：無法產生', () => {
   it.each([
     ['尚未提供的曲風', { genre: 'jazz' as const }, '曲風'],
@@ -139,6 +160,8 @@ describe('generateExercise：無法產生', () => {
     ['尚未提供的旋律目標', { melodyGoal: 'legato' as const }, '旋律目標'],
     ['速度超出初階範圍', { tempo: 120 }, '60–90'],
     ['小節數不符', { barCount: 5 }, '4、8'],
+    ['藍調固定 12 小節', { genre: 'blues' as const, key: 'E' }, '12'],
+    ['藍調沒有開放按法的調', { genre: 'blues' as const, key: 'G', barCount: 12 }, 'G'],
   ])('%s：回傳原因，不會丟出例外', (_name, change, mentioned) => {
     const result = generateExercise({ ...REQUEST, ...change });
     expect(result).toEqual({ ok: false, reason: expect.stringContaining(mentioned) as string });

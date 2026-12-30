@@ -1,5 +1,6 @@
 import type { Exercise, ExerciseRequest } from '../domain/exercise';
 import { generateExercise } from '../generation/generateExercise';
+import { optionsFor } from '../generation/options';
 import type { ExerciseView, Unsubscribe } from './ports';
 
 export { optionsFor } from '../generation/options';
@@ -14,6 +15,16 @@ export const DEFAULT_SETTINGS: ExerciseSettings = {
   tempo: 80,
   barCount: 4,
 };
+/** 換曲風或程度後，把不能選的設定換成第一個可選的，其餘保留。 */
+export function withinOptions(settings: ExerciseSettings): ExerciseSettings {
+  const { keys, barCounts } = optionsFor(settings.genre, settings.level);
+  return {
+    ...settings,
+    key: keys.includes(settings.key) ? settings.key : keys[0]!,
+    barCount: barCounts.includes(settings.barCount) ? settings.barCount : barCounts[0]!,
+  };
+}
+
 /** 預設曲固定用這個 seed，每次開啟網站都是同一首。 */
 export const DEFAULT_SEED = 77;
 /** 曲子編號就是 seed，由 0 到這個值；五位數以內方便抄寫。 */

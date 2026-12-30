@@ -43,7 +43,13 @@ describe('和弦', () => {
     expect(chordTones(chord)).toEqual([4, 7, 11]); // E G B
   });
 
-  it.each(['G', 'F#', 'Bb', 'Em', 'C#m'])('由名稱 %s 還原成和弦，再轉回來相同', (symbol) => {
+  it('屬七和弦', () => {
+    const chord = { root: 'B', quality: 'dominant7' } as const;
+    expect(chordSymbol(chord)).toBe('B7');
+    expect(chordTones(chord)).toEqual([11, 3, 6, 9]); // B D# F# A
+  });
+
+  it.each(['G', 'F#', 'Bb', 'Em', 'C#m', 'E7', 'F#7'])('由名稱 %s 還原成和弦，再轉回來相同', (symbol) => {
     expect(chordSymbol(parseChord(symbol))).toBe(symbol);
   });
 

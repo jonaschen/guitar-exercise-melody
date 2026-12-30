@@ -9,7 +9,10 @@ describe('開放按法庫', () => {
       const frets = [...STRING_NUMBERS].reverse().map((string) => voicing[string] ?? 'x');
       return `${chordSymbol(chord)} ${frets.join('')}`;
     });
-    expect(table).toEqual(['G 320003', 'C x32010', 'D xx0232', 'A x02220', 'E 022100', 'Em 022000']);
+    expect(table).toEqual([
+      ...['G 320003', 'C x32010', 'D xx0232', 'A x02220', 'E 022100', 'Em 022000'],
+      ...['E7 020100', 'A7 x02020', 'B7 x21202', 'D7 xx0212'],
+    ]);
   });
 
   it.each(OPEN_CHORDS.map((shape) => [chordSymbol(shape.chord), shape] as const))(
