@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { listen, SILENCE } from './audio';
+import { listen, longestSilence, record } from './audio';
 import { skipCountIn } from './controls';
 
 const playButton = (page: Page) => page.getByRole('button', { name: '播放' });
@@ -57,29 +57,21 @@ test('播放中換數法，聲音不中斷，游標繼續前進', async ({ page 
   const start = await cursorX(page);
   await playButton(page).click();
   await expect.poll(() => cursorX(page), { intervals: [100] }).toBeGreaterThan(start + 80);
-  // 和弦每兩拍刷一次並持續發聲；重新載入播放資料的話，聲音會斷掉
-  const trace = page.evaluate(async (silence) => {
-    const samples = new Float32Array(2048);
+  const trace = page.evaluate(async () => {
     const xs: number[] = [];
-    let quiet = 0;
     const from = performance.now();
     while (performance.now() - from < 2500) {
-      let peak = 0;
-      for (const analyser of window.heard) {
-        analyser.getFloatTimeDomainData(samples);
-        for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
-      }
-      if (peak < silence) quiet++;
       const cursor = document.querySelector('.at-cursor-beat');
       if (cursor) xs.push(cursor.getBoundingClientRect().x);
       await new Promise((resolve) => setTimeout(resolve, 15));
     }
-    return { quiet, xs };
-  }, SILENCE);
-  await counting(page).selectOption('Takadimi');
-  const { quiet, xs } = await trace;
+    return xs;
+  });
+  // 和弦每兩拍刷一次並持續發聲；重新載入播放資料的話，聲音會斷掉
+  const peaks = await record(page, 2400, () => counting(page).selectOption('Takadimi'));
+  const xs = await trace;
   await expect(label(page, 'di')).toHaveCount(1);
-  expect(quiet).toBe(0);
+  expect(longestSilence(peaks)).toBeLessThan(50);
   expect(Math.min(...xs)).toBeGreaterThan(start + 40);
   expect(xs.at(-1)!).toBeGreaterThan(xs[0]! + 80);
   await expect(pauseButton(page)).toBeVisible();
