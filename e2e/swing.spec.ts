@@ -3,6 +3,8 @@ import { listen, SILENCE } from './audio';
 import { cursorAtStart, skipCountIn } from './controls';
 
 const playButton = (page: Page) => page.getByRole('button', { name: '播放' });
+const auto = (page: Page) => page.getByRole('checkbox', { name: '自動' });
+const speed = (page: Page) => page.getByRole('slider', { name: '播放速度' });
 const swing = (page: Page) => page.getByRole('slider', { name: '搖擺率' });
 
 async function recall(page: Page, seed: string) {
@@ -94,9 +96,9 @@ function offbeatLag({ sounds, arrivals }: Follow, since = 0): number {
 /** 相鄰兩聲的間隔，取整到 10 毫秒。 */
 const gapsOf = (sounds: number[]) => sounds.slice(1).map((time, index) => Math.round((time - sounds[index]!) * 100) * 10);
 
-test('搖擺率 3.0 時，反拍的聲音往後移，游標也一起到', async ({ page }) => {
+test('手動設為 3.5 時，反拍的聲音往後移，游標也一起到', async ({ page }) => {
   await openBlues(page);
-  await swing(page).fill('3');
+  await swing(page).fill('3.5'); // 自動是 3.0
   await page.waitForTimeout(800); // 套用並重新繪譜
   // 換曲後，新的曲子一載入就用目前的搖擺率
   await recall(page, '4');
@@ -104,9 +106,9 @@ test('搖擺率 3.0 時，反拍的聲音往後移，游標也一起到', async 
   const recording = follow(page, 8500);
   await playButton(page).click();
   const result = await recording;
-  // 80 BPM 一拍 750 毫秒，3:1 是 562.5 與 187.5
+  // 80 BPM 一拍 750 毫秒，3.5:1 是 583 與 167
   for (const [index, gap] of gapsOf(result.sounds).slice(0, 10).entries()) {
-    expect(Math.abs(gap - (index % 2 === 0 ? 562.5 : 187.5))).toBeLessThan(25);
+    expect(Math.abs(gap - (index % 2 === 0 ? 583 : 167))).toBeLessThan(15);
   }
   expect(Math.abs(offbeatLag(result))).toBeLessThan(40);
 });
@@ -146,6 +148,37 @@ test('停在反拍的音時改搖擺率，仍停在同一個音', async ({ page 
   await expect(playButton(page)).toBeVisible();
 });
 
+test('自動時，改播放速度會重新計算搖擺率', async ({ page }) => {
+  await openBlues(page);
+  await page.getByRole('slider', { name: '速度', exact: true }).fill('90');
+  await recall(page, '4');
+  const ratio = page.locator('.swing output');
+  await expect(ratio).toHaveText('3.0：1');
+  const recording = follow(page, 11_000);
+  await playButton(page).click();
+  await page.waitForTimeout(1500);
+  await speed(page).fill('120'); // 108 BPM
+  await expect(ratio).toHaveText('2.8：1');
+  const { sounds } = await recording;
+  const gaps = sounds.slice(-13).slice(1).map((time, index) => time - sounds.slice(-13)[index]!);
+  const total = (isLong: boolean) => gaps.filter((gap) => gap > 0.275 === isLong).reduce((a, b) => a + b, 0);
+  expect(total(true) / total(false)).toBeGreaterThan(2.7);
+  expect(total(true) / total(false)).toBeLessThan(2.9);
+});
+
+test('改播放速度但搖擺率不變時，播放不停頓', async ({ page }) => {
+  await openBlues(page);
+  const recording = follow(page, 6000);
+  await playButton(page).click();
+  await page.waitForTimeout(2000);
+  await speed(page).fill('95'); // 76 BPM，仍是 3.0
+  const gaps = gapsOf((await recording).sounds);
+  expect(gaps.length).toBeGreaterThan(10);
+  // 長音由 562 變 592 毫秒，短音由 187 變 197 毫秒。重新載入會多出約 90 毫秒，就會有間隔不在這兩段
+  const unexpected = gaps.filter((gap) => !(gap >= 540 && gap <= 610) && !(gap >= 170 && gap <= 215));
+  expect(unexpected).toEqual([]);
+});
+
 test('只有搖擺的曲風有搖擺率；換曲後保留', async ({ page }) => {
   await page.goto('/');
   await expect(playButton(page)).toBeEnabled();
@@ -156,12 +189,13 @@ test('只有搖擺的曲風有搖擺率；換曲後保留', async ({ page }) => 
     await expect(page.getByRole('heading', { level: 2 })).toContainText(genre);
   };
   await generate('藍調');
-  await expect(swing(page)).toHaveValue('2');
-  await swing(page).fill('3');
+  await expect(auto(page)).toBeChecked();
+  await swing(page).fill('2.5');
   await generate('藍調');
-  await expect(swing(page)).toHaveValue('3');
+  await expect(swing(page)).toHaveValue('2.5');
+  await expect(auto(page)).not.toBeChecked();
   await generate('流行');
   await expect(swing(page)).toHaveCount(0);
   await generate('藍調');
-  await expect(swing(page)).toHaveValue('3');
+  await expect(swing(page)).toHaveValue('2.5');
 });

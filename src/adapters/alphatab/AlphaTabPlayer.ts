@@ -21,7 +21,7 @@ import { TICKS_PER_QUARTER } from '../../domain/time';
 import { applyCountLabels } from './countLabelTexts';
 import { LineScroller } from './LineScroller';
 import { replaceClicks } from './metronomeEvents';
-import { beatStarts, samePlace, TimedAlphaTabApi } from './playbackTiming';
+import { beatStarts, isSamePlan, samePlace, TimedAlphaTabApi } from './playbackTiming';
 import { PracticeCursor } from './PracticeCursor';
 import { toAlphaTex, TRACK } from './toAlphaTex';
 
@@ -157,10 +157,13 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
   }
 
   apply(planner: PlaybackPlanner): void {
+    const current = this.#plan();
     this.#planner = planner;
+    const next = this.#plan();
     const { score, timing: before } = this.#api;
-    const after = this.#plan().toPlaybackTick;
     const starts = score ? beatStarts(score) : [];
+    if (isSamePlan(current, next, starts)) return;
+    const after = next.toPlaybackTick;
     this.#api.timing = after;
     this.#resume ??= {
       tick: this.#api.tickPosition,

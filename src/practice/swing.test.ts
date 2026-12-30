@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { swingTick } from './swing';
+import { autoSwingRatio, swingTick } from './swing';
 
 describe('swingTick', () => {
   it.each([
@@ -21,5 +21,26 @@ describe('swingTick', () => {
 
   it('結果一定是整數', () => {
     for (let tenths = 10; tenths <= 35; tenths++) expect(Number.isInteger(swingTick(tenths / 10)(480))).toBe(true);
+  });
+});
+
+describe('autoSwingRatio', () => {
+  it.each([
+    [100, 3.0],
+    [110, 2.75],
+    [120, 2.5],
+    [150, 2.2],
+    [180, 2.0],
+    [200, 1.8],
+    [240, 1.5],
+    [270, 1.25],
+    [300, 1.0],
+  ])('%i BPM 時是 %f', (tempo, ratio) => {
+    expect(autoSwingRatio(tempo)).toBeCloseTo(ratio, 5);
+  });
+
+  it('低於 100 固定 3.0，高於 300 固定 1.0', () => {
+    expect([30, 60, 99].map(autoSwingRatio)).toEqual([3, 3, 3]);
+    expect([301, 400].map(autoSwingRatio)).toEqual([1, 1]);
   });
 });

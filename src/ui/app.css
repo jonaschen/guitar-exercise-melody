@@ -77,7 +77,7 @@ button {
   margin: 0;
 }
 
-.swing input {
+.swing input[type='range'] {
   width: 100px;
   height: 44px;
   margin: 0;

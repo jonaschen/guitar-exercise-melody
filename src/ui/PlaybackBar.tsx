@@ -1,5 +1,6 @@
 import { useId, useState, useSyncExternalStore } from 'react';
 import type { Transport } from '../application/ports';
+import { effectiveTempo } from '../application/practice';
 import { tempoLabel } from './labels';
 import { useHotkeys } from './useHotkeys';
 
@@ -59,7 +60,7 @@ export function PlaybackBar({ transport, tempo, onSpeedChange }: PlaybackBarProp
           onChange={(event) => changeSpeed(event.target.valueAsNumber)}
         />
         <output htmlFor={speedId}>
-          {speed}%（{tempoLabel(Math.round((tempo * speed) / 100))}）
+          {speed}%（{tempoLabel(effectiveTempo(tempo, speed / 100))}）
         </output>
       </div>
       {'progress' in details && (

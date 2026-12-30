@@ -2,7 +2,7 @@ import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
 import type { Exercise } from '../../domain/exercise';
 import { sampleExercise } from './sampleExercise';
-import { beatStarts, samePlace, withPlaybackTiming } from './playbackTiming';
+import { beatStarts, isSamePlan, samePlace, withPlaybackTiming } from './playbackTiming';
 import { toAlphaTex } from './toAlphaTex';
 
 /** 只移動反拍，移到 3:1 的位置。 */
@@ -85,5 +85,22 @@ describe('samePlace：改變播放時間後，對應到譜上的同一個位置'
     const found = beatStarts(load(sampleExercise));
     expect(found.slice(0, 6)).toEqual([0, 960, 1920, 2400, 2880, 3840]);
     expect(found).toEqual([...new Set(found)].sort((a, b) => a - b));
+  });
+});
+
+describe('isSamePlan', () => {
+  const click = { tick: 0, accent: true };
+  const plan = (toPlaybackTick = straight, clicks = [click]) => ({ clicks, toPlaybackTick });
+
+  it('譜上的音與節拍器聲都在同樣的位置，就不必重新載入', () => {
+    expect(isSamePlan(plan(), plan((tick) => tick, [{ ...click }]), [0, 480])).toBe(true);
+    expect(isSamePlan(plan(), plan(swing), [0, 960])).toBe(true);
+  });
+
+  it('任何一項不同就要重新載入', () => {
+    expect(isSamePlan(plan(), plan(swing), [0, 480])).toBe(false);
+    expect(isSamePlan(plan(), plan(straight, []), [0, 480])).toBe(false);
+    expect(isSamePlan(plan(), plan(straight, [{ tick: 960, accent: true }]), [0, 480])).toBe(false);
+    expect(isSamePlan(plan(), plan(straight, [{ tick: 0, accent: false }]), [0, 480])).toBe(false);
   });
 });
