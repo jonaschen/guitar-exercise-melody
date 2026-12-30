@@ -1,15 +1,17 @@
 import './alphatab.css';
 import { AlphaTabApi, NotationElement, PlayerMode, synth } from '@coderline/alphatab';
+import { DEFAULT_MIX, type Mixer, type Part } from '../../application/mixer';
 import type { BarRange, ScoreView, Transport, TransportState, Unsubscribe } from '../../application/ports';
 import type { Exercise } from '../../domain/exercise';
 import { LineScroller } from './LineScroller';
 import { toAlphaTex, TRACK } from './toAlphaTex';
 
-export class AlphaTabPlayer implements ScoreView, Transport {
+export class AlphaTabPlayer implements ScoreView, Transport, Mixer {
   readonly #api: AlphaTabApi;
   readonly #scroller: LineScroller;
   readonly #listeners = new Set<() => void>();
   #loop: BarRange | null = null;
+  #mix = DEFAULT_MIX;
   #state: TransportState = { status: 'loading', progress: 0 };
 
   /**
@@ -30,6 +32,8 @@ export class AlphaTabPlayer implements ScoreView, Transport {
     });
     this.#scroller = new LineScroller(surface);
     this.#api.customScrollHandler = this.#scroller;
+    // 換上新樂譜時，AlphaTab 會把各軌的靜音與音量重設
+    this.#api.scoreLoaded.on(() => (Object.keys(this.#mix) as Part[]).forEach((part) => this.#applyMix(part)));
     this.#api.soundFontLoad.on(({ loaded, total }) => {
       if (total > 0) this.#setState({ status: 'loading', progress: loaded / total });
     });
@@ -74,6 +78,16 @@ export class AlphaTabPlayer implements ScoreView, Transport {
       first && last ? { startTick: first.start, endTick: last.start + last.calculateDuration() } : null;
   }
 
+  setMuted(part: Part, muted: boolean): void {
+    this.#mix = { ...this.#mix, [part]: { ...this.#mix[part], muted } };
+    this.#applyMix(part);
+  }
+
+  setVolume(part: Part, volume: number): void {
+    this.#mix = { ...this.#mix, [part]: { ...this.#mix[part], volume } };
+    this.#applyMix(part);
+  }
+
   getState(): TransportState {
     return this.#state;
   }
@@ -87,6 +101,19 @@ export class AlphaTabPlayer implements ScoreView, Transport {
   #syncPlayback(): void {
     if (!this.#api.isReadyForPlayback) return;
     this.#setState({ status: this.#isPlaying() ? 'playing' : 'paused' });
+  }
+
+  #applyMix(part: Part): void {
+    const { muted, volume } = this.#mix[part];
+    if (part === 'metronome') {
+      // 節拍器沒有獨立的靜音開關
+      this.#api.metronomeVolume = muted ? 0 : volume;
+      return;
+    }
+    const track = this.#api.score?.tracks[TRACK[part]];
+    if (!track) return;
+    this.#api.changeTrackMute([track], muted);
+    this.#api.changeTrackVolume([track], volume);
   }
 
   /** 停止與自然播完都會回到曲首，或循環的起點。 */

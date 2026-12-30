@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import './app.css';
 import { DEFAULT_SETTINGS, type ExerciseStudio } from '../application/exerciseStudio';
+import type { Mixer } from '../application/mixer';
 import type { Transport } from '../application/ports';
 import { describeExercise } from './labels';
 import { LoopControl } from './LoopControl';
+import { MixerPanel } from './MixerPanel';
 import { PlaybackBar } from './PlaybackBar';
 import { ScorePanel } from './ScorePanel';
 import { SettingsPanel } from './SettingsPanel';
@@ -13,9 +15,10 @@ interface AppProps {
   scoreSurface: HTMLElement;
   studio: ExerciseStudio;
   transport: Transport;
+  mixer: Mixer;
 }
 
-export function App({ scoreSurface, studio, transport }: AppProps) {
+export function App({ scoreSurface, studio, transport, mixer }: AppProps) {
   const { exercise, problem } = useSyncExternalStore(
     (listener) => studio.onStateChange(listener),
     () => studio.getState(),
@@ -31,6 +34,7 @@ export function App({ scoreSurface, studio, transport }: AppProps) {
             {problem && <p role="alert">無法產生練習曲：{problem}</p>}
             <PlaybackBar transport={transport} tempo={(exercise?.request ?? DEFAULT_SETTINGS).tempo} />
             {exercise && <LoopControl exercise={exercise} onChange={(range) => transport.setLoop(range)} />}
+            <MixerPanel mixer={mixer} />
             <ScorePanel surface={scoreSurface} />
           </div>
         </div>

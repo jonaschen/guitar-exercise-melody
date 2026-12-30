@@ -87,6 +87,24 @@ button {
   align-items: center;
 }
 
+.mixer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.mixer-part {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.mixer input[type='range'] {
+  width: 80px;
+  height: 44px;
+  margin: 0;
+}
+
 select {
   min-width: 56px;
   min-height: 44px;
@@ -166,7 +184,8 @@ h2 {
   font-weight: 600;
 }
 
-.choice-group label {
+.choice-group label,
+.mixer label {
   display: flex;
   gap: 6px;
   align-items: center;
@@ -174,7 +193,8 @@ h2 {
   cursor: pointer;
 }
 
-.choice-group input {
+.choice-group input,
+.mixer label input {
   width: 18px;
   height: 18px;
   margin: 0;
