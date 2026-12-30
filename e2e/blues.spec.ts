@@ -15,6 +15,9 @@ test('選藍調會換成可用的調與 12 小節，產生後看得到和弦並�
 
   await page.getByRole('button', { name: '產生練習曲' }).click();
   await expect(summary(page)).toHaveText(/^藍調・初階・E 調・80 BPM・12 小節・編號 \d+$/);
+  // AlphaTab 只畫畫面附近的幾行，先捲到最後，12 小節才會都畫出來
+  await cursorAtStart(page);
+  await page.getByText('第三方授權').scrollIntoViewIfNeeded();
   // 和弦圖一次，加上每次轉換：E7 在第 1、7、11 小節，A7 在 5、10，B7 在 9、12
   await expect(chord(page, 'E7')).toHaveCount(4);
   await expect(chord(page, 'A7')).toHaveCount(3);
