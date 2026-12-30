@@ -21,6 +21,8 @@ export const COUNT_STYLE_LABELS: Record<CountStyle, string> = {
   traditional: '1 e & a',
   takadimi: 'Takadimi',
 };
+/** 藍調的調性介於大調與小調之間，所以只說是哪個調。 */
+const keyLabel = (genre: GenreId, key: string) => (genre === 'blues' ? `${key} 調` : `${key} 大調`);
 export const barCountLabel = (barCount: number) => `${barCount} 小節`;
 export const tempoLabel = (tempo: number) => `${tempo} BPM`;
 
@@ -29,7 +31,7 @@ export const describeExercise = ({ genre, level, key, tempo, barCount, seed }: E
   [
     GENRE_LABELS[genre],
     LEVEL_LABELS[level],
-    `${key} 大調`,
+    keyLabel(genre, key),
     tempoLabel(tempo),
     barCountLabel(barCount),
     `編號 ${seed}`,

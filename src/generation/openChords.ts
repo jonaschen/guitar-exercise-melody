@@ -7,7 +7,7 @@ export interface ChordShape {
   voicing: Voicing;
 }
 
-/** 初階的開放按法庫（設計規劃 5.4）。目前只有三和弦，七和弦等用到的 Story 再加。 */
+/** 初階的開放按法庫（設計規劃 5.4）。爵士用的和弦等用到的 Story 再加。 */
 export const OPEN_CHORDS: readonly ChordShape[] = [
   { chord: { root: 'G', quality: 'major' }, voicing: { 6: 3, 5: 2, 4: 0, 3: 0, 2: 0, 1: 3 } },
   { chord: { root: 'C', quality: 'major' }, voicing: { 6: null, 5: 3, 4: 2, 3: 0, 2: 1, 1: 0 } },
@@ -15,4 +15,8 @@ export const OPEN_CHORDS: readonly ChordShape[] = [
   { chord: { root: 'A', quality: 'major' }, voicing: { 6: null, 5: 0, 4: 2, 3: 2, 2: 2, 1: 0 } },
   { chord: { root: 'E', quality: 'major' }, voicing: { 6: 0, 5: 2, 4: 2, 3: 1, 2: 0, 1: 0 } },
   { chord: { root: 'E', quality: 'minor' }, voicing: { 6: 0, 5: 2, 4: 2, 3: 0, 2: 0, 1: 0 } },
+  { chord: { root: 'E', quality: 'dominant7' }, voicing: { 6: 0, 5: 2, 4: 0, 3: 1, 2: 0, 1: 0 } },
+  { chord: { root: 'A', quality: 'dominant7' }, voicing: { 6: null, 5: 0, 4: 2, 3: 0, 2: 2, 1: 0 } },
+  { chord: { root: 'B', quality: 'dominant7' }, voicing: { 6: null, 5: 2, 4: 1, 3: 2, 2: 0, 1: 2 } },
+  { chord: { root: 'D', quality: 'dominant7' }, voicing: { 6: null, 5: null, 4: 0, 3: 2, 2: 1, 1: 2 } },
 ];
