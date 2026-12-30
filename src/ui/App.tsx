@@ -2,10 +2,12 @@ import { useSyncExternalStore } from 'react';
 import './app.css';
 import { DEFAULT_SETTINGS, type ExerciseStudio } from '../application/exerciseStudio';
 import type { Mixer } from '../application/mixer';
+import { plannerFor, type PracticeFeel } from '../application/practice';
 import type { Transport } from '../application/ports';
 import { CountInControl } from './CountInControl';
 import { describeExercise } from './labels';
 import { LoopControl } from './LoopControl';
+import { MetronomeControl } from './MetronomeControl';
 import { MixerPanel } from './MixerPanel';
 import { PlaybackBar } from './PlaybackBar';
 import { ScorePanel } from './ScorePanel';
@@ -17,9 +19,10 @@ interface AppProps {
   studio: ExerciseStudio;
   transport: Transport;
   mixer: Mixer;
+  feel: PracticeFeel;
 }
 
-export function App({ scoreSurface, studio, transport, mixer }: AppProps) {
+export function App({ scoreSurface, studio, transport, mixer, feel }: AppProps) {
   const { exercise, problem } = useSyncExternalStore(
     (listener) => studio.onStateChange(listener),
     () => studio.getState(),
@@ -37,6 +40,7 @@ export function App({ scoreSurface, studio, transport, mixer }: AppProps) {
             <div className="practice-row">
               {exercise && <LoopControl exercise={exercise} onChange={(range) => transport.setLoop(range)} />}
               <CountInControl onChange={(enabled) => transport.setCountIn(enabled)} />
+              <MetronomeControl onChange={(settings) => feel.apply(plannerFor(settings))} />
             </div>
             <MixerPanel mixer={mixer} />
             <ScorePanel surface={scoreSurface} />

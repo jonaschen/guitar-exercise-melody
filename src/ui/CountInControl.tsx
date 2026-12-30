@@ -5,7 +5,7 @@ import { COUNT_IN_AT_START } from '../application/ports';
 export function CountInControl({ onChange }: { onChange: (enabled: boolean) => void }) {
   const [isEnabled, setIsEnabled] = useState(COUNT_IN_AT_START);
   return (
-    <label className="count-in">
+    <label className="toggle">
       <input
         type="checkbox"
         checked={isEnabled}
