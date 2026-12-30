@@ -34,7 +34,7 @@ test('播放前先數一小節，這時游標停在曲首；關閉後立刻開�
   await expect(playButton(page)).toBeVisible();
   await skipCountIn(page);
   await page.keyboard.press('n');
-  await expect(page.getByRole('heading', { level: 2 })).not.toContainText('編號 77');
+  await expect(page.getByRole('heading', { level: 2 })).not.toHaveText(/編號 77$/);
   await expect(playButton(page)).toBeEnabled();
   expect(await timeToStart(page)).toBeLessThan(1500);
 });

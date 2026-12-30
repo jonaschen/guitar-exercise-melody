@@ -45,7 +45,7 @@ test('字幕與休止符的括號都看得到，可換數法與關閉', async ({
 
   // 換曲後維持關閉
   await page.keyboard.press('n');
-  await expect(page.getByRole('heading', { level: 2 })).not.toContainText('編號 10');
+  await expect(page.getByRole('heading', { level: 2 })).not.toHaveText(/編號 10$/);
   await expect(playButton(page)).toBeEnabled();
   await page.waitForTimeout(500);
   await expect(label(page, '&')).toHaveCount(0);

@@ -77,7 +77,7 @@ test('產生新曲時清除循環', async ({ page }) => {
   await loop(page, 2, 2);
   await expect(highlight(page)).toHaveCount(1);
   await page.keyboard.press('n');
-  await expect(page.getByRole('heading', { level: 2 })).not.toContainText('編號 77');
+  await expect(page.getByRole('heading', { level: 2 })).not.toHaveText(/編號 77$/);
   await expect(highlight(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: '循環', exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', { name: '循環起點' })).toHaveValue('1');

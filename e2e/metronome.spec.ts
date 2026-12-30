@@ -96,7 +96,7 @@ test('切換模式不影響循環範圍，換曲後保留模式', async ({ page 
   await mode(page).selectOption('只響 2、4');
   await expect(page.locator('.at-selection > *')).toHaveCount(1);
   await page.keyboard.press('n');
-  await expect(page.getByRole('heading', { level: 2 })).not.toContainText('編號 77');
+  await expect(page.getByRole('heading', { level: 2 })).not.toHaveText(/編號 77$/);
   await expect(playButton(page)).toBeEnabled();
   await page.getByRole('button', { name: '循環', exact: true }).click();
   await playButton(page).click();
