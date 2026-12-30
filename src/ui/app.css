@@ -80,6 +80,19 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.loop-control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+select {
+  min-width: 56px;
+  min-height: 44px;
+  font: inherit;
+}
+
 h2 {
   margin: 0;
   font-size: 1.125rem;
