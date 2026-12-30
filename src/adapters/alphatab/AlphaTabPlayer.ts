@@ -16,7 +16,9 @@ import {
   type PracticeFeel,
 } from '../../application/practice';
 import type { Exercise } from '../../domain/exercise';
+import type { CountLabel } from '../../domain/playback';
 import { TICKS_PER_QUARTER } from '../../domain/time';
+import { applyCountLabels } from './countLabelTexts';
 import { LineScroller } from './LineScroller';
 import { replaceClicks } from './metronomeEvents';
 import { toAlphaTex, TRACK } from './toAlphaTex';
@@ -42,6 +44,7 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
   #loop: BarRange | null = null;
   #mix = DEFAULT_MIX;
   #hasCountIn = COUNT_IN_AT_START;
+  #labels: readonly CountLabel[] = [];
   #planner = plannerFor(DEFAULT_METRONOME);
   #isCountingIn = false;
   #resume: Resume | null = null;
@@ -65,8 +68,11 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
     });
     this.#scroller = new LineScroller(surface);
     this.#api.customScrollHandler = this.#scroller;
-    // 換上新樂譜時，AlphaTab 會把各軌的靜音與音量重設
-    this.#api.scoreLoaded.on(() => (Object.keys(this.#mix) as Part[]).forEach((part) => this.#applyMix(part)));
+    this.#api.scoreLoaded.on((score) => {
+      applyCountLabels(score, this.#labels);
+      // 換上新樂譜時，AlphaTab 會把各軌的靜音與音量重設
+      (Object.keys(this.#mix) as Part[]).forEach((part) => this.#applyMix(part));
+    });
     this.#api.soundFontLoad.on(({ loaded, total }) => {
       if (total > 0) this.#setState({ status: 'loading', progress: loaded / total });
     });
@@ -84,12 +90,20 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
     });
   }
 
-  show(exercise: Exercise): void {
+  show(exercise: Exercise, labels: readonly CountLabel[]): void {
     this.#resume = null;
+    this.#labels = labels;
     this.setLoop(null);
     this.#scroller.reset();
     // 只畫前兩軌；鼓軌不顯示，但仍在播放資料中
     this.#api.tex(toAlphaTex(exercise), [TRACK.melody, TRACK.chords]);
+  }
+
+  setLabels(labels: readonly CountLabel[]): void {
+    this.#labels = labels;
+    if (!this.#api.score) return;
+    applyCountLabels(this.#api.score, labels);
+    this.#api.render();
   }
 
   play(): void {

@@ -26,14 +26,15 @@ function setUp(initial: TransportState) {
       state = next;
       listeners.forEach((listener) => listener());
     });
+  const onSpeedChange = vi.fn();
   const { unmount } = render(
     <>
-      <PlaybackBar transport={transport} tempo={80} />
+      <PlaybackBar transport={transport} tempo={80} onSpeedChange={onSpeedChange} />
       <button type="button">其他按鈕</button>
       <input aria-label="文字" />
     </>,
   );
-  return { transport, become, listeners, unmount };
+  return { transport, onSpeedChange, become, listeners, unmount };
 }
 
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
@@ -130,20 +131,20 @@ describe('空白鍵', () => {
 
 describe('播放速度', () => {
   it('可在 50%–120% 間調整，同時顯示換算後的 BPM', () => {
-    const { transport } = setUp({ status: 'playing' });
+    const { onSpeedChange } = setUp({ status: 'playing' });
     expect([speed().min, speed().max, speed().value]).toEqual(['50', '120', '100']);
     expect(screen.getByText('100%（80 BPM）')).toBeTruthy();
     fireEvent.change(speed(), { target: { value: '70' } });
-    expect(transport.setSpeed).toHaveBeenLastCalledWith(0.7);
+    expect(onSpeedChange).toHaveBeenLastCalledWith(0.7);
     expect(screen.getByText('70%（56 BPM）')).toBeTruthy();
   });
 
   it('[ 與 ] 每次調 5%，不超出範圍', () => {
-    const { transport } = setUp({ status: 'paused' });
+    const { onSpeedChange } = setUp({ status: 'paused' });
     press('[');
-    expect(transport.setSpeed).toHaveBeenLastCalledWith(0.95);
+    expect(onSpeedChange).toHaveBeenLastCalledWith(0.95);
     for (let i = 0; i < 20; i++) press(']');
-    expect(transport.setSpeed).toHaveBeenLastCalledWith(1.2);
+    expect(onSpeedChange).toHaveBeenLastCalledWith(1.2);
     for (let i = 0; i < 20; i++) press('[');
     expect(speed().value).toBe('50');
   });

@@ -1,4 +1,5 @@
 import type { Part } from '../application/mixer';
+import type { CountStyle } from '../application/countGuide';
 import type { MetronomeMode } from '../application/practice';
 import type { ExerciseRequest, GenreId, LevelId } from '../domain/exercise';
 
@@ -14,6 +15,11 @@ export const METRONOME_LABELS: Record<MetronomeMode, string> = {
   eighths: '八分細分',
   beats: '每拍',
   backbeat: '只響 2、4',
+};
+export const COUNT_STYLE_LABELS: Record<CountStyle, string> = {
+  off: '關閉',
+  traditional: '1 e & a',
+  takadimi: 'Takadimi',
 };
 export const barCountLabel = (barCount: number) => `${barCount} 小節`;
 export const tempoLabel = (tempo: number) => `${tempo} BPM`;

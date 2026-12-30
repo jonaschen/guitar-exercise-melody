@@ -10,3 +10,9 @@ export interface Click {
 export interface PlaybackPlan {
   clicks: Click[];
 }
+
+/** 標在譜上某個位置的數拍字幕；tick 由曲首算起。 */
+export interface CountLabel {
+  tick: Tick;
+  text: string;
+}

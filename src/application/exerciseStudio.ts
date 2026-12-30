@@ -1,6 +1,6 @@
 import type { Exercise, ExerciseRequest } from '../domain/exercise';
 import { generateExercise } from '../generation/generateExercise';
-import type { ScoreView, Unsubscribe } from './ports';
+import type { ExerciseView, Unsubscribe } from './ports';
 
 export { optionsFor } from '../generation/options';
 
@@ -35,12 +35,12 @@ export interface StudioState {
 
 /** 依設定產生練習曲並交給樂譜顯示。一建立就有一首預設曲。 */
 export class ExerciseStudio {
-  readonly #view: ScoreView;
+  readonly #view: ExerciseView;
   readonly #newSeed: () => number;
   readonly #listeners = new Set<() => void>();
   #state: StudioState = { exercise: null, problem: null };
 
-  constructor(view: ScoreView, newSeed: () => number) {
+  constructor(view: ExerciseView, newSeed: () => number) {
     this.#view = view;
     this.#newSeed = newSeed;
     this.#generate(DEFAULT_SETTINGS, DEFAULT_SEED);
