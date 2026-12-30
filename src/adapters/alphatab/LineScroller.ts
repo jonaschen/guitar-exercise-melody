@@ -4,19 +4,19 @@ type ScrollHandler = NonNullable<AlphaTabApi['customScrollHandler']>;
 type BeatBounds = Parameters<ScrollHandler['forceScrollTo']>[0];
 
 /**
- * 游標換行時，把那一行捲入畫面；已完整可見就不動，練習者自己捲動時也不搶。
+ * 播放時游標換行，就把那一行捲入畫面；已完整可見就不動，練習者自己捲動時也不搶。
  *
- * AlphaTab 內建的捲動不知道畫面上方有固定的播放列。這裡交給瀏覽器捲動，
- * 由頁面的 `scroll-padding` 說明哪些範圍被遮住。
+ * AlphaTab 內建的捲動不知道畫面上方有固定的播放列。這裡放一個和整行同高、看不見的標記，
+ * 交給瀏覽器捲動，由標記的 `scroll-margin`（`.score-line`）說明播放列遮住多少。
  */
 export class LineScroller implements ScrollHandler {
-  readonly #surface: HTMLElement;
-  readonly #isPlaying: () => boolean;
+  readonly #marker = document.createElement('div');
+  /** 目前所在的行；換上新曲後還沒播放過時是 null。 */
   #line: number | null = null;
 
-  constructor(surface: HTMLElement, isPlaying: () => boolean) {
-    this.#surface = surface;
-    this.#isPlaying = isPlaying;
+  constructor(surface: HTMLElement) {
+    this.#marker.className = 'score-line';
+    surface.append(this.#marker);
   }
 
   /** 忘記目前在哪一行；下次播放時會重新確認那一行可見。 */
@@ -24,27 +24,31 @@ export class LineScroller implements ScrollHandler {
     this.#line = null;
   }
 
+  /** 播放中每一拍都會呼叫。 */
   onBeatCursorUpdating(beat: BeatBounds): void {
     const line = beat.barBounds.masterBarBounds.realBounds.y;
-    const previous = this.#line;
+    if (line === this.#line) return;
     this.#line = line;
-    if (line === previous) return;
-    // 剛換上新曲時游標也會就位，這時不捲動
-    if (previous === null && !this.#isPlaying()) return;
-    this.#scroll();
+    this.#scrollTo(beat);
   }
 
-  forceScrollTo(beat: BeatBounds): void {
-    this.#line = beat.barBounds.masterBarBounds.realBounds.y;
-    this.#scroll();
+  /** 停止或播完後，AlphaTab 會移回游標，但不會要求捲動。還沒播放過就不動。 */
+  returnTo(beat: BeatBounds): void {
+    if (this.#line === null) return;
+    this.reset();
+    this.#scrollTo(beat);
   }
+
+  /** AlphaTab 在暫停時呼叫。這時練習者可能正在看別行，所以不動。 */
+  forceScrollTo(): void {}
 
   [Symbol.dispose](): void {
-    this.reset();
+    this.#marker.remove();
   }
 
-  /** 小節游標與整行同高，而且已移到目前的小節。 */
-  #scroll(): void {
-    this.#surface.querySelector('.at-cursor-bar')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  #scrollTo(beat: BeatBounds): void {
+    const { y, h } = beat.barBounds.masterBarBounds.visualBounds;
+    Object.assign(this.#marker.style, { top: `${y}px`, height: `${h}px` });
+    this.#marker.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 }
