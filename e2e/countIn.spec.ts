@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { listen, loudest, SILENCE } from './audio';
-import { skipCountIn } from './controls';
+import { cursorAtStart, skipCountIn } from './controls';
 
 const playButton = (page: Page) => page.getByRole('button', { name: '播放' });
 const pauseButton = (page: Page) => page.getByRole('button', { name: '暫停' });
@@ -21,6 +21,7 @@ test.beforeEach(async ({ page }) => {
   await listen(page);
   await page.goto('/');
   await expect(playButton(page)).toBeEnabled();
+  await cursorAtStart(page);
 });
 
 test('播放前先數一小節，這時游標停在曲首；關閉後立刻開始，換曲後仍關閉', async ({ page }) => {

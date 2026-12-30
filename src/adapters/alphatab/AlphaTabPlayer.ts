@@ -19,11 +19,12 @@ import type { Exercise } from '../../domain/exercise';
 import type { CountLabel } from '../../domain/playback';
 import { TICKS_PER_QUARTER } from '../../domain/time';
 import { applyCountLabels } from './countLabelTexts';
+import { CountInCursor } from './CountInCursor';
 import { LineScroller } from './LineScroller';
 import { replaceClicks } from './metronomeEvents';
 import { toAlphaTex, TRACK } from './toAlphaTex';
 
-/** 重新載入播放資料，或等游標就位時記住的事，之後用來恢復。 */
+/** 重新載入播放資料時記住的事，之後用來恢復。 */
 interface Resume {
   tick: number;
   isPlaying: boolean;
@@ -33,13 +34,10 @@ interface Resume {
   pending: number;
 }
 
-const afterFrames = (count: number, action: () => void): void => {
-  requestAnimationFrame(() => (count > 1 ? afterFrames(count - 1, action) : action()));
-};
-
 export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel {
   readonly #api: AlphaTabApi;
   readonly #scroller: LineScroller;
+  readonly #cursor = new CountInCursor();
   readonly #listeners = new Set<() => void>();
   #loop: BarRange | null = null;
   #mix = DEFAULT_MIX;
@@ -68,6 +66,7 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
     });
     this.#scroller = new LineScroller(surface);
     this.#api.customScrollHandler = this.#scroller;
+    this.#api.customCursorHandler = this.#cursor;
     this.#api.scoreLoaded.on((score) => {
       applyCountLabels(score, this.#labels);
       // 換上新樂譜時，AlphaTab 會把各軌的靜音與音量重設
@@ -81,10 +80,19 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
     this.#api.midiLoad.on((midi) => replaceClicks(midi, this.#planner(this.#api.score!.masterBars.length).clicks));
     // 在 AlphaTab 的事件處理中下的指令，要等處理完才執行，會和之後的設定對調順序，所以等事件結束再恢復
     this.#api.midiLoaded.on(() => queueMicrotask(() => this.#finishReload()));
+    // 數拍時位置不動，第一次前進就是聽到曲子開始的時候。
+    // 「播放中」的事件雖然在數完時會再送一次，但比聽到的早約 0.3 秒，不能用
+    this.#api.playerPositionChanged.on(({ isSeek }) => {
+      if (isSeek || !this.#isCountingIn) return;
+      this.#isCountingIn = false;
+      this.#cursor.finishCounting();
+    });
     this.#api.playerStateChanged.on(({ stopped, state }) => {
       if (this.#resume) return; // 重新載入會短暫停止，之後就恢復
-      // 有預備拍時會送出兩次「播放中」：開始數拍時，以及數完時
-      this.#isCountingIn = state === synth.PlayerState.Playing && this.#hasCountIn && !this.#isPlayingShown();
+      if (state === synth.PlayerState.Paused) {
+        this.#isCountingIn = false;
+        this.#cursor.cancelCounting();
+      }
       this.#syncPlayback();
       if (stopped) this.#showStart();
     });
@@ -114,12 +122,8 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
       return;
     }
     const tick = this.#startTick(this.#api.tickPosition);
-    if (tick === this.#api.tickPosition) {
-      this.#api.play();
-      return;
-    }
-    this.#resume = { tick, isPlaying: true, isCountingIn: true, pending: 0 };
-    this.#returnTo(this.#resume);
+    if (tick !== this.#api.tickPosition) this.#api.tickPosition = tick;
+    this.#start(this.#hasCountIn);
   }
 
   pause(): void {
@@ -209,33 +213,19 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
   #finishReload(): void {
     const resume = this.#resume;
     if (!resume || --resume.pending > 0) return;
-    this.#returnTo(resume);
-  }
-
-  /**
-   * 回到記住的位置，再繼續播放。
-   *
-   * 跳到新位置後，AlphaTab 要過兩個畫格才移動游標；那時如果已經在數拍，它會當作曲子開始了，
-   * 讓游標提早滑走。所以要數拍時，先等游標就位（多等一格，避免剛好同時）。
-   */
-  #returnTo(resume: Resume): void {
-    this.#api.tickPosition = resume.tick;
-    if (!resume.isPlaying || !resume.isCountingIn) return this.#finishResume(resume);
-    afterFrames(3, () => this.#finishResume(resume));
-  }
-
-  #finishResume(resume: Resume): void {
-    // 等待期間可能換了曲子，或又重新載入
-    if (this.#resume !== resume || resume.pending > 0) return;
     this.#resume = null;
-    if (resume.isPlaying) {
-      // 已經開始彈了就直接接下去，不重新數拍
-      if (!resume.isCountingIn) this.#api.countInVolume = 0;
-      this.#api.play();
-      this.#applyCountIn();
-      this.#isCountingIn = resume.isCountingIn;
-    }
+    this.#api.tickPosition = resume.tick;
+    // 已經開始彈了就直接接下去，不重新數拍
+    if (resume.isPlaying) this.#start(resume.isCountingIn);
     this.#syncPlayback();
+  }
+
+  #start(countsIn: boolean): void {
+    if (!countsIn) this.#api.countInVolume = 0;
+    this.#api.play();
+    this.#applyCountIn();
+    this.#isCountingIn = countsIn && this.#isPlaying();
+    if (this.#isCountingIn) this.#cursor.startCounting();
   }
 
   /** 要數拍時從整拍開始，否則暫停在反拍後，數的拍子和曲子會對不上。 */
@@ -249,10 +239,6 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
     const firstBeat = this.#api.score?.tracks[TRACK.melody]?.staves[0]?.bars[bar]?.voices[0]?.beats[0];
     const bounds = firstBeat && this.#api.boundsLookup?.findBeat(firstBeat);
     if (bounds) this.#scroller.returnTo(bounds);
-  }
-
-  #isPlayingShown(): boolean {
-    return this.#state.status === 'playing';
   }
 
   #isPlaying(): boolean {

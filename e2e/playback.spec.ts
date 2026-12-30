@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { skipCountIn } from './controls';
+import { cursorAtStart, skipCountIn } from './controls';
 
 // 樂譜字型（SMuFL）的字元
 const TREBLE_CLEF = '\u{E050}';
@@ -37,6 +37,7 @@ test('播放後游標前進，暫停後停住，再播放會從那一拍繼續',
   await page.goto('/');
   await expect(playButton(page)).toBeEnabled();
   await skipCountIn(page);
+  await cursorAtStart(page);
   const start = await cursorX(page);
   await playButton(page).click();
 
@@ -86,6 +87,7 @@ test('停止後回到曲首', async ({ page }) => {
   await page.goto('/');
   await expect(playButton(page)).toBeEnabled();
   await skipCountIn(page);
+  await cursorAtStart(page);
   const start = await cursorX(page);
   await playButton(page).click();
   await expectCursorPast(page, start + 100);
@@ -122,6 +124,7 @@ test('播放中調速立即生效，不會中斷', async ({ page }) => {
   await skipCountIn(page);
   const speed = page.getByRole('slider', { name: '播放速度' });
   await speed.fill('50');
+  await cursorAtStart(page);
   const start = await cursorX(page);
   await playButton(page).click();
   /** 游標再走過約 2.6 拍所花的時間。 */

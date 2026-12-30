@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { listen, loudest, SILENCE } from './audio';
-import { skipCountIn } from './controls';
+import { cursorAtStart, skipCountIn } from './controls';
 
 const playButton = (page: Page) => page.getByRole('button', { name: '播放' });
 const pauseButton = (page: Page) => page.getByRole('button', { name: '暫停' });
@@ -36,6 +36,7 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await expect(playButton(page)).toBeEnabled();
+  await cursorAtStart(page);
   await skipCountIn(page);
   await page.getByRole('button', { name: '循環', exact: true }).click(); // 有足夠時間量測
 });
