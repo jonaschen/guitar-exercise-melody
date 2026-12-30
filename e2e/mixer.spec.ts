@@ -23,6 +23,8 @@ async function only(page: Page, ...audible: Part[]) {
   }
   await page.waitForTimeout(400);
 }
+/** 關掉重音，量測從哪一拍開始都得到相同的音量。 */
+const sameLoudnessEveryBeat = (page: Page) => page.getByRole('checkbox', { name: '第 1 拍重音' }).uncheck();
 const setVolume = (page: Page, part: Part, percent: number) =>
   page.getByRole('slider', { name: `${part}音量` }).fill(String(percent));
 
@@ -44,8 +46,8 @@ test('播放中可各自靜音，立即生效，全部靜音就沒有聲音', as
 
 test('播放中調整音量立即生效', async ({ page }) => {
   await only(page, '節拍器');
-  await playButton(page).click();
-  const full = await loudest(page);
+  await sameLoudnessEveryBeat(page);
+  const full = await loudest(page, 1600, () => playButton(page).click());
   await setVolume(page, '節拍器', 30);
   await page.waitForTimeout(300);
   expect((await loudest(page)) / full).toBeCloseTo(0.3, 1);
@@ -70,8 +72,8 @@ test('靜音旋律時，譜與游標不受影響', async ({ page }) => {
 
 test('產生新曲後保留靜音與音量', async ({ page }) => {
   await only(page, '節拍器');
-  await playButton(page).click();
-  const full = await loudest(page);
+  await sameLoudnessEveryBeat(page);
+  const full = await loudest(page, 1600, () => playButton(page).click());
   await setVolume(page, '節拍器', 30);
   await page.keyboard.press('n');
   await expect(playButton(page)).toBeEnabled();

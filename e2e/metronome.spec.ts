@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { listen, loudest, SILENCE } from './audio';
+import { countSounds, listen, loudest, record, SILENCE } from './audio';
 import { cursorAtStart, skipCountIn } from './controls';
 
 const playButton = (page: Page) => page.getByRole('button', { name: '播放' });
@@ -7,29 +7,6 @@ const pauseButton = (page: Page) => page.getByRole('button', { name: '暫停' })
 const mode = (page: Page) => page.getByRole('combobox', { name: '節拍器' });
 const metronome = (page: Page) => page.getByRole('checkbox', { name: '節拍器', exact: true });
 const cursorX = async (page: Page) => (await page.locator('.at-cursor-beat').boundingBox())!.x;
-
-/** 一段時間內聽到幾聲：每次由安靜變大聲算一聲。 */
-const countSounds = (page: Page, milliseconds: number) =>
-  page.evaluate(async ({ duration, silence }) => {
-    const samples = new Float32Array(2048); // 約 46 ms；節拍聲不到 15 ms，取太短會漏掉
-    let count = 0;
-    let quietSince = 0;
-    const start = performance.now();
-    while (performance.now() - start < duration) {
-      let peak = 0;
-      for (const analyser of window.heard) {
-        analyser.getFloatTimeDomainData(samples);
-        for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
-      }
-      const now = performance.now();
-      if (peak > silence) {
-        if (now - quietSince > 60) count++;
-        quietSince = now;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    return count;
-  }, { duration: milliseconds, silence: SILENCE });
 
 test.beforeEach(async ({ page }) => {
   await listen(page);
@@ -56,7 +33,7 @@ test('播放中切換模式，聽到的次數跟著改變，音量維持不變',
   for (const [name, count] of [['每拍', 8], ['八分細分', 16], ['只響 2、4', 4]] as const) {
     await mode(page).selectOption(name);
     await page.waitForTimeout(500);
-    expect(Math.abs((await countSounds(page, 6000)) - count), name).toBeLessThanOrEqual(1);
+    expect(Math.abs(countSounds(await record(page, 6000)) - count), name).toBeLessThanOrEqual(1);
   }
   expect((await loudest(page, 3200)) / volume).toBeCloseTo(1, 1);
   await expect(pauseButton(page)).toBeVisible();
@@ -119,12 +96,12 @@ test('切換模式不影響循環範圍，換曲後保留模式', async ({ page 
   await mode(page).selectOption('只響 2、4');
   await expect(page.locator('.at-selection > *')).toHaveCount(1);
   await page.keyboard.press('n');
-  await expect(page.getByRole('heading', { level: 2 })).not.toContainText('編號 77');
+  await expect(page.getByRole('heading', { level: 2 })).not.toHaveText(/編號 77$/);
   await expect(playButton(page)).toBeEnabled();
   await page.getByRole('button', { name: '循環', exact: true }).click();
   await playButton(page).click();
   await page.waitForTimeout(300);
-  expect(Math.abs((await countSounds(page, 6000)) - 4)).toBeLessThanOrEqual(1);
+  expect(Math.abs(countSounds(await record(page, 6000)) - 4)).toBeLessThanOrEqual(1);
 });
 
 test('數拍途中切換模式，會重新數完再開始', async ({ page }) => {

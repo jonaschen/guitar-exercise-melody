@@ -34,29 +34,27 @@ test('播放前先數一小節，這時游標停在曲首；關閉後立刻開�
   await expect(playButton(page)).toBeVisible();
   await skipCountIn(page);
   await page.keyboard.press('n');
-  await expect(page.getByRole('heading', { level: 2 })).not.toContainText('編號 77');
+  await expect(page.getByRole('heading', { level: 2 })).not.toHaveText(/編號 77$/);
   await expect(playButton(page)).toBeEnabled();
   expect(await timeToStart(page)).toBeLessThan(1500);
 });
 
 test('節拍器與其他聲部都靜音時，仍聽得到預備拍，音量跟著節拍器', async ({ page }) => {
   await mute(page);
-  await playButton(page).click();
-  const full = await loudest(page, 2000);
+  const play = () => playButton(page).click();
+  const full = await loudest(page, 2000, play);
   expect(full).toBeGreaterThan(SILENCE * 5);
   await page.waitForTimeout(1500); // 預備拍結束
   expect(await loudest(page)).toBeLessThan(SILENCE);
   await page.getByRole('button', { name: '停止' }).click();
 
   await page.getByRole('slider', { name: '節拍器音量' }).fill('30');
-  await playButton(page).click();
-  expect((await loudest(page, 2000)) / full).toBeCloseTo(0.3, 1);
+  expect((await loudest(page, 2000, play)) / full).toBeCloseTo(0.3, 1);
 
   // 節拍器音量調到 0，仍聽得到很小聲的預備拍，不會只剩一段空白
   await page.getByRole('button', { name: '停止' }).click();
   await page.getByRole('slider', { name: '節拍器音量' }).fill('0');
-  await playButton(page).click();
-  expect(await loudest(page, 2000)).toBeGreaterThan(SILENCE);
+  expect(await loudest(page, 2000, play)).toBeGreaterThan(SILENCE);
 });
 
 test('數到一半可以暫停與停止', async ({ page }) => {
