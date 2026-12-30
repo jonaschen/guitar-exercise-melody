@@ -353,6 +353,57 @@ describe('播放器', () => {
     expect(peak() / full).toBeLessThan(0.005);
   });
 
+  describe('預備拍', () => {
+    /** 每小節第 1 拍一聲大鼓；節拍器靜音，所以其餘的聲音都是預備拍。 */
+    function playKicks(bars: number, prepare: (player: ReturnType<typeof createPlayer>['player']) => void = () => {}) {
+      const { player, render } = createLoadedPlayer(
+        parse('\\track "D" { instrument percussion } \\articulation defaults ' + Array(bars).fill('KickHit.4 r.4 r.2').join(' | ')),
+      );
+      player.countInVolume = 1;
+      prepare(player);
+      player.play();
+      return { player, render };
+    }
+    const heard = (samples: Float32Array) => soundsIn(samples, 0.2).map(({ beat }) => Math.round(beat));
+
+    it('先數一小節才開始，即使節拍器靜音', () => {
+      const { player, render } = playKicks(2);
+      expect(player.metronomeVolume).toBe(0);
+      expect(heard(render(4.4))).toEqual([0, 1, 2, 3, 4, 8]);
+    });
+
+    it('跟著播放速度', () => {
+      const { render } = playKicks(2, (player) => (player.playbackSpeed = 0.5));
+      expect(heard(render(4.4))).toEqual([0, 2, 4, 6, 8]);
+    });
+
+    it('循環接回起點時不會再數', () => {
+      const { render } = playKicks(3, (player) => {
+        player.playbackRange = { startTick: 4 * BEAT, endTick: 8 * BEAT };
+        player.isLooping = true;
+      });
+      expect(heard(render(8.4))).toEqual([0, 1, 2, 3, 4, 8, 12, 16]);
+    });
+
+    it('暫停後再播放會重數，從小節中間開始時多數幾拍，讓第 1 拍對齊', () => {
+      const { player, render } = playKicks(3);
+      render(3); // 4 拍預備拍加 2 拍
+      player.pause();
+      render(0.5);
+      player.tickPosition = 2 * BEAT;
+      player.play();
+      expect(heard(render(4.4))).toEqual([0, 1, 2, 3, 4, 5, 8]);
+    });
+
+    it('數到一半暫停，會留在原本的位置', () => {
+      const { player, render } = playKicks(2);
+      render(1);
+      player.pause();
+      render(0.5);
+      expect(player.tickPosition).toBe(0);
+    });
+  });
+
   it('播放中改變速度立即生效，重新載入後也保留', () => {
     const { player, render } = createLoadedPlayer(parse(`${TWO_BARS} | ${TWO_BARS}`));
     player.metronomeVolume = 1;

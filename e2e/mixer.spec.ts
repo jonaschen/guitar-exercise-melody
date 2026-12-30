@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { listen, loudest, SILENCE } from './audio';
+import { skipCountIn } from './controls';
 
 const PARTS = ['旋律', '和弦', '鼓', '節拍器'] as const;
 type Part = (typeof PARTS)[number];
@@ -7,49 +9,13 @@ const playButton = (page: Page) => page.getByRole('button', { name: '播放' });
 const pauseButton = (page: Page) => page.getByRole('button', { name: '暫停' });
 const cursorX = async (page: Page) => (await page.locator('.at-cursor-beat').boundingBox())!.x;
 
-declare global {
-  interface Window {
-    heard: AnalyserNode[];
-  }
-}
-
 test.beforeEach(async ({ page }) => {
-  // 在送往喇叭的地方多接一個分析器，量測實際聽到的聲音
-  await page.addInitScript(() => {
-    window.heard = [];
-    const prototype = AudioNode.prototype as unknown as { connect: (...args: unknown[]) => AudioNode };
-    prototype.connect = new Proxy(prototype.connect, {
-      apply(connect, node: AudioNode, args: unknown[]) {
-        if (args[0] instanceof AudioDestinationNode) {
-          const analyser = new AnalyserNode(node.context, { fftSize: 2048 });
-          window.heard.push(analyser);
-          Reflect.apply(connect, node, [analyser]);
-        }
-        return Reflect.apply(connect, node, args);
-      },
-    });
-  });
+  await listen(page);
   await page.goto('/');
   await expect(playButton(page)).toBeEnabled();
+  await skipCountIn(page);
 });
 
-/** 一段時間內聽到的最大振幅。 */
-const loudest = (page: Page, milliseconds = 1600) =>
-  page.evaluate(async (duration) => {
-    const samples = new Float32Array(2048);
-    let peak = 0;
-    const start = performance.now();
-    while (performance.now() - start < duration) {
-      for (const analyser of window.heard) {
-        analyser.getFloatTimeDomainData(samples);
-        for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
-      }
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    return peak;
-  }, milliseconds);
-
-const SILENCE = 0.002;
 /** 只留下指定的聲部，並等前一刻的尾音結束。 */
 async function only(page: Page, ...audible: Part[]) {
   for (const part of PARTS) {

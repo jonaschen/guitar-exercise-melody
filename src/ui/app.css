@@ -80,6 +80,12 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.practice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 32px;
+}
+
 .loop-control {
   display: flex;
   flex-wrap: wrap;
@@ -185,7 +191,8 @@ h2 {
 }
 
 .choice-group label,
-.mixer label {
+.mixer label,
+.count-in {
   display: flex;
   gap: 6px;
   align-items: center;
@@ -194,7 +201,8 @@ h2 {
 }
 
 .choice-group input,
-.mixer label input {
+.mixer label input,
+.count-in input {
   width: 18px;
   height: 18px;
   margin: 0;
