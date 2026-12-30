@@ -1,4 +1,4 @@
-import type { DrumPiece } from '../domain/exercise';
+import type { DrumPiece, Feel } from '../domain/exercise';
 import type { ChordQuality } from '../domain/harmony';
 import type { NoteValue } from '../domain/time';
 
@@ -23,6 +23,7 @@ export type RhythmPattern = readonly RhythmStep[];
 
 /** 一種曲風的資料，不含流程控制（設計規劃第 9 節）。欄位隨 Story 逐步加入。 */
 export interface GenreProfile {
+  feel: Feel;
   barCounts: readonly number[];
   progressions: readonly Progression[];
   /** 旋律在和弦音以外可以使用的音，以高於主音幾個半音表示 */
@@ -38,5 +39,5 @@ export interface GenreProfile {
   /** 每小節和弦刷奏的時值 */
   strum: readonly NoteValue[];
   /** 每小節的鼓 */
-  drums: readonly { piece: DrumPiece; value: NoteValue }[];
+  drums: readonly { pieces: readonly DrumPiece[]; value: NoteValue }[];
 }

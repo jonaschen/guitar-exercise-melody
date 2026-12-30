@@ -1,0 +1,89 @@
+import * as alphaTab from '@coderline/alphatab';
+import { describe, expect, it } from 'vitest';
+import type { Exercise } from '../../domain/exercise';
+import { sampleExercise } from './sampleExercise';
+import { beatStarts, samePlace, withPlaybackTiming } from './playbackTiming';
+import { toAlphaTex } from './toAlphaTex';
+
+/** 只移動反拍，移到 3:1 的位置。 */
+const swing = (tick: number) => (tick % 960 === 480 ? tick + 240 : tick);
+const straight = (tick: number) => tick;
+
+function load(exercise: Exercise) {
+  const importer = new alphaTab.importer.AlphaTexImporter();
+  importer.initFromString(toAlphaTex(exercise), new alphaTab.Settings());
+  return importer.readScore();
+}
+
+/** 每個聲部的起音位置，去除重複。 */
+function noteStarts(score: alphaTab.model.Score, channelOf: (track: alphaTab.model.Track) => number) {
+  const midi = new alphaTab.midi.MidiFile();
+  const settings = new alphaTab.Settings();
+  settings.player.playTripletFeel = false;
+  const generator = new alphaTab.midi.MidiFileGenerator(score, settings, new alphaTab.midi.AlphaSynthMidiFileHandler(midi));
+  generator.generate();
+  const notes = midi.tracks.flatMap(({ events }) => events).filter((event) => event instanceof alphaTab.midi.NoteOnEvent);
+  return score.tracks.map((track) => [
+    ...new Set(notes.filter(({ channel }) => channel === channelOf(track)).map(({ tick }) => tick)),
+  ]);
+}
+
+describe('withPlaybackTiming', () => {
+  it('旋律、和弦與鼓的反拍都用相同的方式平移', () => {
+    const eighth = { base: 8, dotted: false, triplet: false } as const;
+    const { chords } = sampleExercise.bars[0]!;
+    const starts = Array.from({ length: 8 }, (_, index) => index * 480);
+    const exercise: Exercise = {
+      ...sampleExercise,
+      feel: 'swing',
+      bars: [
+        {
+          melody: starts.map((start) => ({ kind: 'note', start, value: eighth, pitch: 64, position: { string: 1, fret: 0 } })),
+          chords: starts.map((start) => ({ ...chords[0]!, start, value: eighth })),
+          drums: starts.map((start) => ({ start, value: eighth, pieces: ['ride'] })),
+        },
+      ],
+    };
+    const score = load(exercise);
+    const heard = withPlaybackTiming(score, swing, () => noteStarts(score, (track) => track.playbackInfo.primaryChannel));
+    expect(heard).toHaveLength(3);
+    for (const part of heard) expect(part).toEqual(starts.map(swing));
+  });
+
+  it('做完後樂譜恢復原狀，中途失敗也一樣', () => {
+    const score = load(sampleExercise);
+    const times = () =>
+      score.tracks.flatMap((track) =>
+        track.staves[0]!.bars.flatMap((bar) => bar.voices[0]!.beats.map((beat) => [beat.playbackStart, beat.playbackDuration])),
+      );
+    const before = times();
+    withPlaybackTiming(score, swing, () => expect(times()).not.toEqual(before));
+    expect(times()).toEqual(before);
+    expect(() => withPlaybackTiming(score, swing, () => { throw new Error('失敗'); })).toThrow('失敗');
+    expect(times()).toEqual(before);
+  });
+});
+
+describe('samePlace：改變播放時間後，對應到譜上的同一個位置', () => {
+  const starts = [0, 480, 960, 1920];
+
+  it('停在某個音的開頭時，仍在那個音的開頭', () => {
+    expect(starts.map((start) => samePlace(start, starts, straight, swing))).toEqual([0, 720, 960, 1920]);
+    expect(samePlace(720, starts, swing, straight)).toBe(480);
+  });
+
+  it('在音的中間時，依比例換算', () => {
+    expect(samePlace(240, starts, straight, swing)).toBe(360);
+    expect(samePlace(720, starts, straight, swing)).toBe(840);
+  });
+
+  it('最後一個音之後不變', () => {
+    expect(samePlace(2500, starts, straight, swing)).toBe(2500);
+  });
+
+  it('樂譜中所有聲部的起點，依序且不重複', () => {
+    const found = beatStarts(load(sampleExercise));
+    expect(found.slice(0, 6)).toEqual([0, 960, 1920, 2400, 2880, 3840]);
+    expect(found).toEqual([...new Set(found)].sort((a, b) => a - b));
+  });
+});

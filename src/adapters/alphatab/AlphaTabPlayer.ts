@@ -1,5 +1,5 @@
 import './alphatab.css';
-import { AlphaTabApi, NotationElement, PlayerMode, synth } from '@coderline/alphatab';
+import { NotationElement, PlayerMode, synth } from '@coderline/alphatab';
 import { DEFAULT_MIX, type Mixer, type Part } from '../../application/mixer';
 import {
   COUNT_IN_AT_START,
@@ -10,18 +10,19 @@ import {
   type Unsubscribe,
 } from '../../application/ports';
 import {
-  DEFAULT_METRONOME,
+  DEFAULT_FEEL,
   plannerFor,
   type PlaybackPlanner,
   type PracticeFeel,
 } from '../../application/practice';
 import type { Exercise } from '../../domain/exercise';
-import type { CountLabel } from '../../domain/playback';
+import type { CountLabel, PlaybackPlan } from '../../domain/playback';
 import { TICKS_PER_QUARTER } from '../../domain/time';
 import { applyCountLabels } from './countLabelTexts';
-import { CountInCursor } from './CountInCursor';
 import { LineScroller } from './LineScroller';
 import { replaceClicks } from './metronomeEvents';
+import { beatStarts, samePlace, TimedAlphaTabApi } from './playbackTiming';
+import { PracticeCursor } from './PracticeCursor';
 import { toAlphaTex, TRACK } from './toAlphaTex';
 
 /** 重新載入播放資料時記住的事，之後用來恢復。 */
@@ -35,15 +36,16 @@ interface Resume {
 }
 
 export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel {
-  readonly #api: AlphaTabApi;
+  readonly #api: TimedAlphaTabApi;
   readonly #scroller: LineScroller;
-  readonly #cursor = new CountInCursor();
+  readonly #cursor = new PracticeCursor();
   readonly #listeners = new Set<() => void>();
   #loop: BarRange | null = null;
   #mix = DEFAULT_MIX;
   #hasCountIn = COUNT_IN_AT_START;
   #labels: readonly CountLabel[] = [];
-  #planner = plannerFor(DEFAULT_METRONOME);
+  #exercise: Exercise | null = null;
+  #planner = plannerFor(DEFAULT_FEEL);
   #isCountingIn = false;
   #resume: Resume | null = null;
   #state: TransportState = { status: 'loading', progress: 0 };
@@ -53,7 +55,7 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
    * @param assetBaseUrl `font/` 與 `soundfont/` 所在的網址，以 `/` 結尾
    */
   constructor(surface: HTMLElement, assetBaseUrl: string) {
-    this.#api = new AlphaTabApi(surface, {
+    this.#api = new TimedAlphaTabApi(surface, {
       core: { fontDirectory: `${assetBaseUrl}font/` },
       // 曲子一律是標準調弦，不需要在譜上方說明
       notation: { elements: new Map([[NotationElement.GuitarTuning, false]]) },
@@ -62,6 +64,8 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
         soundFont: `${assetBaseUrl}soundfont/default.sf3`,
         // 預設可以在譜上拖曳選取範圍，點一下又會清除，會讓循環和控制項不一致。點譜仍可跳到那一拍
         enablePlaybackRangeSelection: false,
+        // 內建的搖擺只有固定比例，改用播放計畫的時間
+        playTripletFeel: false,
       },
     });
     this.#scroller = new LineScroller(surface);
@@ -77,7 +81,7 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
     });
     this.#api.soundFontLoadFailed.on(() => this.#setState({ status: 'failed' }));
     this.#api.playerReady.on(() => this.#syncPlayback());
-    this.#api.midiLoad.on((midi) => replaceClicks(midi, this.#planner(this.#api.score!.masterBars.length).clicks));
+    this.#api.midiLoad.on((midi) => replaceClicks(midi, this.#plan().clicks));
     // 在 AlphaTab 的事件處理中下的指令，要等處理完才執行，會和之後的設定對調順序，所以等事件結束再恢復
     this.#api.midiLoaded.on(() => queueMicrotask(() => this.#finishReload()));
     // 數拍時位置不動，第一次前進就是聽到曲子開始的時候。
@@ -100,7 +104,10 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
 
   show(exercise: Exercise, labels: readonly CountLabel[]): void {
     this.#resume = null;
+    this.#exercise = exercise;
     this.#labels = labels;
+    this.#api.timing = this.#plan().toPlaybackTick;
+    this.#cursor.isUneven = exercise.feel === 'swing';
     this.setLoop(null);
     this.#scroller.reset();
     // 只畫前兩軌；鼓軌不顯示，但仍在播放資料中
@@ -151,14 +158,21 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
 
   apply(planner: PlaybackPlanner): void {
     this.#planner = planner;
+    const { score, timing: before } = this.#api;
+    const after = this.#plan().toPlaybackTick;
+    const starts = score ? beatStarts(score) : [];
+    this.#api.timing = after;
     this.#resume ??= {
       tick: this.#api.tickPosition,
       isPlaying: this.#isPlaying(),
       isCountingIn: this.#isCountingIn,
       pending: 0,
     };
+    this.#resume.tick = samePlace(this.#resume.tick, starts, before, after);
     this.#resume.pending++;
     this.#api.loadMidiForScore();
+    // 游標會沿用舊的時間，重新繪譜後才會更新
+    if (starts.some((start) => before(start) !== after(start))) this.#api.render();
   }
 
   setCountIn(enabled: boolean): void {
@@ -183,6 +197,11 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
   onStateChange(listener: () => void): Unsubscribe {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
+  }
+
+  #plan(): PlaybackPlan {
+    if (!this.#exercise) return { clicks: [], toPlaybackTick: (tick) => tick };
+    return this.#planner(this.#exercise);
   }
 
   /** 直接讀取播放器的現況：音色檔還沒載入時，AlphaTab 也會送出「已暫停」事件。 */

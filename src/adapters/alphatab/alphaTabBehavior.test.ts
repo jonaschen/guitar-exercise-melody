@@ -5,6 +5,7 @@ import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
 import type { Click } from '../../domain/playback';
 import { replaceClicks } from './metronomeEvents';
+import { withPlaybackTiming } from './playbackTiming';
 
 /**
  * 設計規劃 7.1 的契約測試：確認 AlphaTab 仍保有我們依賴的行為。
@@ -42,23 +43,8 @@ function generate(score: Score, settings = new alphaTab.Settings()) {
 const toMidi = (score: Score, settings?: alphaTab.Settings): MidiFile => generate(score, settings).midi;
 
 /** 設計規劃 6.3：產生播放資料時暫時改變每一拍的播放時間，之後還原。這裡固定用 SR 3.0。 */
-function generateSwung(score: Score) {
-  const swing = (tick: number) => (tick % BEAT === 480 ? tick + 240 : tick);
-  const beats = score.tracks.flatMap((track) =>
-    track.staves.flatMap((staff) => staff.bars.flatMap((bar) => bar.voices.flatMap((voice) => voice.beats))),
-  );
-  const original = beats.map((beat) => ({ beat, start: beat.playbackStart, duration: beat.playbackDuration }));
-  for (const { beat, start, duration } of original) {
-    beat.playbackStart = swing(start);
-    beat.playbackDuration = swing(start + duration) - swing(start);
-  }
-  const generated = generate(score);
-  for (const { beat, start, duration } of original) {
-    beat.playbackStart = start;
-    beat.playbackDuration = duration;
-  }
-  return generated;
-}
+const generateSwung = (score: Score) =>
+  withPlaybackTiming(score, (tick) => (tick % BEAT === 480 ? tick + 240 : tick), () => generate(score));
 
 const eventsOf = (midi: MidiFile) => midi.tracks.flatMap((track) => track.events);
 

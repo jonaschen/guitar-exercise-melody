@@ -20,7 +20,7 @@ import { seededRandom, type Random } from './random';
 import { generateRhythm } from './rhythmGenerator';
 
 /** 產生規則改變、同一個 seed 會得到不同曲子時遞增。 */
-const GENERATOR_VERSION = '2';
+const GENERATOR_VERSION = '3';
 const MAX_ATTEMPTS = 20;
 
 export type GenerationResult = { ok: true; exercise: Exercise } | { ok: false; reason: string };
@@ -90,6 +90,7 @@ function compose(
   return {
     request,
     generatorVersion: GENERATOR_VERSION,
+    feel: genre.feel,
     bars: harmony.map((shape, bar) => ({
       melody: toMelody(rhythm[bar]!, melody[bar]!, upcoming),
       ...accompany(shape, genre),

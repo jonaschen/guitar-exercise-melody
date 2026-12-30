@@ -15,6 +15,7 @@ const [h, q, e] = [note(half), note(quarter), note(eighth)];
 const [hr, qr] = [rest(half), rest(quarter)];
 
 export const blues: GenreProfile = {
+  feel: 'swing',
   barCounts: [12],
   progressions: [[I, I, I, I, IV, IV, I, I, V, IV, I, V]],
   scale: [0, 3, 5, 7, 10], // 小調五聲
@@ -33,10 +34,13 @@ export const blues: GenreProfile = {
     ending: [[h, hr], [q, q, hr], [e, e, q, hr], [q, e, e, h]],
   },
   strum: [quarter, quarter, quarter, quarter],
+  // 搖擺鈸敲「1、2 &、3、4 &」
   drums: [
-    { piece: 'kick', value: quarter },
-    { piece: 'snare', value: quarter },
-    { piece: 'kick', value: quarter },
-    { piece: 'snare', value: quarter },
+    { pieces: ['kick', 'ride'], value: quarter },
+    { pieces: ['snare', 'ride'], value: eighth },
+    { pieces: ['ride'], value: eighth },
+    { pieces: ['kick', 'ride'], value: quarter },
+    { pieces: ['snare', 'ride'], value: eighth },
+    { pieces: ['ride'], value: eighth },
   ],
 };

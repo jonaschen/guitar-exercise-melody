@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import './app.css';
 import { DEFAULT_SETTINGS, type ExerciseStudio } from '../application/exerciseStudio';
 import type { CountGuide } from '../application/countGuide';
+import type { FeelGuide } from '../application/feelGuide';
 import type { Mixer } from '../application/mixer';
-import { plannerFor, type PracticeFeel } from '../application/practice';
 import type { Transport } from '../application/ports';
 import { CountInControl } from './CountInControl';
 import { CountStyleControl } from './CountStyleControl';
@@ -14,6 +14,7 @@ import { MixerPanel } from './MixerPanel';
 import { PlaybackBar } from './PlaybackBar';
 import { ScorePanel } from './ScorePanel';
 import { SettingsPanel } from './SettingsPanel';
+import { SwingControl } from './SwingControl';
 import { ThirdPartyNotices } from './ThirdPartyNotices';
 
 interface AppProps {
@@ -21,7 +22,7 @@ interface AppProps {
   studio: ExerciseStudio;
   transport: Transport;
   mixer: Mixer;
-  feel: PracticeFeel;
+  feel: FeelGuide;
   counting: CountGuide;
 }
 
@@ -53,7 +54,10 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting }: 
             <div className="practice-row">
               {exercise && <LoopControl exercise={exercise} onChange={(range) => transport.setLoop(range)} />}
               <CountInControl onChange={(enabled) => transport.setCountIn(enabled)} />
-              <MetronomeControl onChange={(settings) => feel.apply(plannerFor(settings))} />
+              <MetronomeControl onChange={(settings) => feel.setMetronome(settings)} />
+              {exercise?.feel === 'swing' && (
+                <SwingControl initial={feel.swingRatio} onChange={(ratio) => feel.setSwingRatio(ratio)} />
+              )}
             </div>
             <MixerPanel mixer={mixer} />
             <ScorePanel surface={scoreSurface} />

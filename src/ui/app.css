@@ -64,7 +64,8 @@ button {
   background: #fff;
 }
 
-.speed {
+.speed,
+.swing {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -76,7 +77,14 @@ button {
   margin: 0;
 }
 
-.speed output {
+.swing input {
+  width: 100px;
+  height: 44px;
+  margin: 0;
+}
+
+.speed output,
+.swing output {
   font-variant-numeric: tabular-nums;
 }
 

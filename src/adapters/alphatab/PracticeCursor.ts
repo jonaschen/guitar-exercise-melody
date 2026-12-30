@@ -13,7 +13,9 @@ const TO_NEXT_BEAT = 1;
  * AlphaTab 把數拍也當作播放中，這時若剛好更新游標（譜畫好了、跳到新位置），就會提早滑向下一拍，
  * 而且曲子真正開始時不再更新。所以先扣住那次移動，數完再放行。
  */
-export class CountInCursor implements CursorHandler {
+export class PracticeCursor implements CursorHandler {
+  /** 音有長有短（搖擺）時設為 true */
+  isUneven = false;
   #isCounting = false;
   #held: (() => void) | null = null;
 
@@ -51,8 +53,9 @@ export class CountInCursor implements CursorHandler {
   }
 
   transitionBeatCursor(...[cursor, , startX, nextX, duration, mode]: Transition): void {
-    // 用兩倍時間移動兩倍距離，稍微提早到達時才不會停頓
-    const factor = Number(mode) === TO_NEXT_BEAT ? 2 : 1;
+    // 用兩倍時間移動兩倍距離，稍微提早到達時才不會停頓。
+    // 音有長有短時不這麼做：短音走得快，會衝過下一個長音
+    const factor = Number(mode) === TO_NEXT_BEAT && !this.isUneven ? 2 : 1;
     const move = () => cursor.transitionToX(duration * factor, startX + (nextX - startX) * factor);
     if (this.#isCounting) this.#held = move;
     else move();

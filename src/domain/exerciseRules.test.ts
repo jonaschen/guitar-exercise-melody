@@ -29,6 +29,7 @@ const withFirstBar = (change: (bar: Bar) => Partial<Bar>): Exercise => ({
     seed: 0,
   },
   generatorVersion: 'test',
+  feel: 'straight',
   bars: [{ ...BAR, ...change(BAR) }, BAR],
 });
 const firstNote = (change: object) =>
