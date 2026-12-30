@@ -13,6 +13,7 @@ const qr: RhythmStep = { value: plain(4), rest: true };
 describe('generateMelody：經過音', () => {
   it('後面馬上接音符才用，接休止就不用', () => {
     const FLAT_FIFTH = 10; // E 調的 Bb
+    const E7 = { root: 'E', quality: 'dominant7' } as const;
     const usedAt = new Set<number>();
     for (let seed = 0; seed < 300; seed++) {
       const melody = generateMelody(
@@ -20,8 +21,8 @@ describe('generateMelody：經過音', () => {
           key: 'E',
           scale: [0, 3, 5, 7, 10],
           passingTones: [6],
-          chords: [{ root: 'E', quality: 'dominant7' }],
-          rhythm: [[e, e, qr, e, e, q]],
+          chords: [E7, E7],
+          rhythm: [[e, e, qr, e, e, q], [q, q, q, q]], // 第二小節讓最後一個音離開測試範圍
           frets: POSITION_FRETS.open,
           maxLeap: 7,
         },
