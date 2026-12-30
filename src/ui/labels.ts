@@ -1,7 +1,14 @@
+import type { Part } from '../application/mixer';
 import type { ExerciseRequest, GenreId, LevelId } from '../domain/exercise';
 
 export const GENRE_LABELS: Record<GenreId, string> = { pop: '流行', blues: '藍調', jazz: '爵士' };
 export const LEVEL_LABELS: Record<LevelId, string> = { beginner: '初階', intermediate: '中階' };
+export const PART_LABELS: Record<Part, string> = {
+  melody: '旋律',
+  chords: '和弦',
+  drums: '鼓',
+  metronome: '節拍器',
+};
 export const barCountLabel = (barCount: number) => `${barCount} 小節`;
 export const tempoLabel = (tempo: number) => `${tempo} BPM`;
 

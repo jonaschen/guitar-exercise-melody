@@ -331,6 +331,28 @@ describe('播放器', () => {
     expect(peak()).toBeGreaterThan(0.01);
   });
 
+  it('停止再播放、重新載入後，各軌的靜音與音量不變', () => {
+    const drums = () =>
+      parse('\\track "D" { instrument percussion } \\articulation defaults ' + Array(5).fill('KickHit.4 KickHit.4 KickHit.4 KickHit.4').join(' | '));
+    const { player, render } = createLoadedPlayer(drums());
+    const peak = () => {
+      player.play();
+      render(0.5);
+      const loudest = render(1).reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+      player.stop();
+      return loudest;
+    };
+    const full = peak();
+    player.setChannelVolume(DRUM_CHANNEL, 0.5);
+    expect(peak() / full).toBeCloseTo(0.5, 2);
+    player.loadMidiFile(toMidi(drums()));
+    expect(peak() / full).toBeCloseTo(0.5, 2);
+    player.setChannelMute(DRUM_CHANNEL, true);
+    expect(peak() / full).toBeLessThan(0.005);
+    player.loadMidiFile(toMidi(drums()));
+    expect(peak() / full).toBeLessThan(0.005);
+  });
+
   it('播放中改變速度立即生效，重新載入後也保留', () => {
     const { player, render } = createLoadedPlayer(parse(`${TWO_BARS} | ${TWO_BARS}`));
     player.metronomeVolume = 1;
