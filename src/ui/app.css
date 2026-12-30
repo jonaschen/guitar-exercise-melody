@@ -80,6 +80,13 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  align-items: center;
+}
+
 .practice-row {
   display: flex;
   flex-wrap: wrap;
@@ -87,7 +94,8 @@ button {
 }
 
 .loop-control,
-.metronome {
+.metronome,
+.count-style {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

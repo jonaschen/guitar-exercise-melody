@@ -10,9 +10,11 @@ interface PlaybackBarProps {
   transport: Transport;
   /** 曲子原本的速度，用來換算實際的 BPM */
   tempo: number;
+  /** 1 是原速 */
+  onSpeedChange: (ratio: number) => void;
 }
 
-export function PlaybackBar({ transport, tempo }: PlaybackBarProps) {
+export function PlaybackBar({ transport, tempo, onSpeedChange }: PlaybackBarProps) {
   const { status, ...details } = useSyncExternalStore(
     (listener) => transport.onStateChange(listener),
     () => transport.getState(),
@@ -29,7 +31,7 @@ export function PlaybackBar({ transport, tempo }: PlaybackBarProps) {
   const changeSpeed = (wanted: number) => {
     const next = Math.min(SPEED.max, Math.max(SPEED.min, wanted));
     setSpeed(next);
-    transport.setSpeed(next / 100);
+    onSpeedChange(next / 100);
   };
   useHotkeys({
     ' ': togglePlayback,

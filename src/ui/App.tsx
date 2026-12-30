@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import './app.css';
 import { DEFAULT_SETTINGS, type ExerciseStudio } from '../application/exerciseStudio';
+import type { CountGuide } from '../application/countGuide';
 import type { Mixer } from '../application/mixer';
 import { plannerFor, type PracticeFeel } from '../application/practice';
 import type { Transport } from '../application/ports';
 import { CountInControl } from './CountInControl';
+import { CountStyleControl } from './CountStyleControl';
 import { describeExercise } from './labels';
 import { LoopControl } from './LoopControl';
 import { MetronomeControl } from './MetronomeControl';
@@ -20,9 +22,10 @@ interface AppProps {
   transport: Transport;
   mixer: Mixer;
   feel: PracticeFeel;
+  counting: CountGuide;
 }
 
-export function App({ scoreSurface, studio, transport, mixer, feel }: AppProps) {
+export function App({ scoreSurface, studio, transport, mixer, feel, counting }: AppProps) {
   const { exercise, problem } = useSyncExternalStore(
     (listener) => studio.onStateChange(listener),
     () => studio.getState(),
@@ -34,9 +37,19 @@ export function App({ scoreSurface, studio, transport, mixer, feel }: AppProps) 
         <div className="workspace">
           <SettingsPanel initial={DEFAULT_SETTINGS} onGenerate={(settings, seed) => studio.generate(settings, seed)} />
           <div>
-            {exercise && <h2>{describeExercise(exercise.request)}</h2>}
+            <div className="title-row">
+              {exercise && <h2>{describeExercise(exercise.request)}</h2>}
+              <CountStyleControl onChange={(style) => counting.setStyle(style)} />
+            </div>
             {problem && <p role="alert">無法產生練習曲：{problem}</p>}
-            <PlaybackBar transport={transport} tempo={(exercise?.request ?? DEFAULT_SETTINGS).tempo} />
+            <PlaybackBar
+              transport={transport}
+              tempo={(exercise?.request ?? DEFAULT_SETTINGS).tempo}
+              onSpeedChange={(ratio) => {
+                transport.setSpeed(ratio);
+                counting.setSpeed(ratio);
+              }}
+            />
             <div className="practice-row">
               {exercise && <LoopControl exercise={exercise} onChange={(range) => transport.setLoop(range)} />}
               <CountInControl onChange={(enabled) => transport.setCountIn(enabled)} />

@@ -1,9 +1,16 @@
 import type { Exercise } from '../domain/exercise';
+import type { CountLabel } from '../domain/playback';
 
 export type Unsubscribe = () => void;
 
-export interface ScoreView {
+export interface ExerciseView {
   show(exercise: Exercise): void;
+}
+
+export interface ScoreView {
+  show(exercise: Exercise, labels: readonly CountLabel[]): void;
+  /** 換掉目前這首的字幕。只重新繪譜，不影響播放。 */
+  setLabels(labels: readonly CountLabel[]): void;
 }
 
 export type TransportState =
