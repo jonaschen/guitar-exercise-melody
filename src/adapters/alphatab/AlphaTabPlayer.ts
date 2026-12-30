@@ -1,6 +1,6 @@
 import './alphatab.css';
 import { AlphaTabApi, NotationElement, PlayerMode, synth } from '@coderline/alphatab';
-import type { ScoreView, Transport, TransportState, Unsubscribe } from '../../application/ports';
+import type { BarRange, ScoreView, Transport, TransportState, Unsubscribe } from '../../application/ports';
 import type { Exercise } from '../../domain/exercise';
 import { LineScroller } from './LineScroller';
 import { toAlphaTex, TRACK } from './toAlphaTex';
@@ -9,6 +9,7 @@ export class AlphaTabPlayer implements ScoreView, Transport {
   readonly #api: AlphaTabApi;
   readonly #scroller: LineScroller;
   readonly #listeners = new Set<() => void>();
+  #loop: BarRange | null = null;
   #state: TransportState = { status: 'loading', progress: 0 };
 
   /**
@@ -23,6 +24,8 @@ export class AlphaTabPlayer implements ScoreView, Transport {
       player: {
         playerMode: PlayerMode.EnabledSynthesizer,
         soundFont: `${assetBaseUrl}soundfont/default.sf3`,
+        // 預設可以在譜上拖曳選取範圍，點一下又會清除，會讓循環和控制項不一致。點譜仍可跳到那一拍
+        enablePlaybackRangeSelection: false,
       },
     });
     this.#scroller = new LineScroller(surface);
@@ -39,6 +42,7 @@ export class AlphaTabPlayer implements ScoreView, Transport {
   }
 
   show(exercise: Exercise): void {
+    this.setLoop(null);
     this.#scroller.reset();
     // 只畫前兩軌；鼓軌不顯示，但仍在播放資料中
     this.#api.tex(toAlphaTex(exercise), [TRACK.melody, TRACK.chords]);
@@ -61,6 +65,15 @@ export class AlphaTabPlayer implements ScoreView, Transport {
     this.#api.playbackSpeed = ratio;
   }
 
+  setLoop(range: BarRange | null): void {
+    this.#loop = range;
+    const first = range && this.#api.score?.masterBars[range.first - 1];
+    const last = range && this.#api.score?.masterBars[range.last - 1];
+    this.#api.isLooping = range !== null;
+    this.#api.playbackRange =
+      first && last ? { startTick: first.start, endTick: last.start + last.calculateDuration() } : null;
+  }
+
   getState(): TransportState {
     return this.#state;
   }
@@ -76,9 +89,10 @@ export class AlphaTabPlayer implements ScoreView, Transport {
     this.#setState({ status: this.#isPlaying() ? 'playing' : 'paused' });
   }
 
-  /** 停止與自然播完都會回到曲首。 */
+  /** 停止與自然播完都會回到曲首，或循環的起點。 */
   #showStart(): void {
-    const firstBeat = this.#api.score?.tracks[TRACK.melody]?.staves[0]?.bars[0]?.voices[0]?.beats[0];
+    const bar = (this.#loop?.first ?? 1) - 1;
+    const firstBeat = this.#api.score?.tracks[TRACK.melody]?.staves[0]?.bars[bar]?.voices[0]?.beats[0];
     const bounds = firstBeat && this.#api.boundsLookup?.findBeat(firstBeat);
     if (bounds) this.#scroller.returnTo(bounds);
   }

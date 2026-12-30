@@ -14,6 +14,11 @@
   stroke: #0b5fff;
 }
 
+/* 循環範圍 */
+.at-selection > * {
+  background: rgb(11 95 255 / 12%);
+}
+
 /* 自動捲動用的標記，見 LineScroller */
 .score-line {
   position: absolute;
