@@ -1,12 +1,11 @@
 import { positionsFor, type FretRange, type MidiPitch } from '../domain/fretboard';
-import { chordTones, majorScale, pitchClassOf, type Chord } from '../domain/harmony';
-import { inSequence, TICKS_PER_QUARTER } from '../domain/time';
-import type { RhythmPattern, ScaleDegree } from './genreProfile';
+import { chordTones, pitchClassOf, type Chord } from '../domain/harmony';
+import { durationOf, inSequence, TICKS_PER_QUARTER, type NoteValue, type Tick } from '../domain/time';
+import type { GenreProfile, RhythmPattern } from './genreProfile';
 import type { Random } from './random';
 
-export interface MelodyOptions {
+export interface MelodyOptions extends Pick<GenreProfile, 'scale' | 'passingTones'> {
   key: string;
-  scaleDegrees: readonly ScaleDegree[];
   /** 每小節一個和弦與一種節奏 */
   chords: readonly Chord[];
   rhythm: readonly RhythmPattern[];
@@ -34,33 +33,42 @@ const TASTE = {
 
 /** 每小節的音高，休止為 null。走到沒有音可選時回傳 null，由呼叫端重選。 */
 export function generateMelody(options: MelodyOptions, random: Random): (MidiPitch | null)[][] | null {
-  const { key, scaleDegrees, chords, rhythm, maxLeap } = options;
-  const scale = majorScale(key);
-  const scaleTones = scaleDegrees.map((degree) => pitchClassOf(scale[degree - 1]!));
+  const { chords, rhythm, maxLeap } = options;
+  const tonic = pitchClassOf(options.key);
+  const inKey = (steps: readonly number[]) => steps.map((step) => (tonic + step) % 12);
+  const [scale, passing] = [inKey(options.scale), inKey(options.passingTones)];
   const range = melodyRange(options.frets);
   const center = (range[0]! + range.at(-1)!) / 2;
   const lastNote = rhythm.flat().filter(({ rest }) => !rest).length - 1;
 
   const played: MidiPitch[] = [];
+  let resolving = false; // 上一個音是經過音，這個音要走到隔壁
   const bars: (MidiPitch | null)[][] = [];
   for (const [bar, pattern] of rhythm.entries()) {
     const chord = chordTones(chords[bar]!);
     const pitches: (MidiPitch | null)[] = [];
-    for (const { start, rest } of inSequence(pattern)) {
+    for (const [index, { start, rest, value }] of inSequence(pattern).entries()) {
       if (rest) {
         pitches.push(null);
         continue;
       }
+      const canPass = isShortAndOffBeat(start, value) && pattern[index + 1]?.rest === false;
       const targets =
-        played.length === lastNote ? closingTones(chord, scaleTones[0]!) : start === 0 ? chord : [...scaleTones, ...chord];
+        played.length === lastNote
+          ? closingTones(chord, tonic)
+          : start === 0
+            ? chord
+            : [...scale, ...chord, ...(canPass ? passing : [])];
+      const reach: number = resolving ? 1 : maxLeap;
       const weights = range.map((pitch) =>
-        targets.includes(pitch % 12) && fits(pitch, played, maxLeap)
+        targets.includes(pitch % 12) && fits(pitch, played, reach)
           ? preference(pitch, played, center) * chordToneWeight(chord.includes(pitch % 12), start)
           : 0,
       );
       const pitch = pickWeighted(range, weights, random);
       if (pitch === null) return null;
       played.push(pitch);
+      resolving = passing.includes(pitch % 12) && !chord.includes(pitch % 12);
       pitches.push(pitch);
     }
     bars.push(pitches);
@@ -73,6 +81,10 @@ const melodyRange = (frets: FretRange): MidiPitch[] =>
   Array.from({ length: 128 }, (_, pitch) => pitch).filter((pitch) =>
     positionsFor(pitch, frets).some(({ string }) => string <= TASTE.lowestString),
   );
+
+/** 正拍之間的短音，彈完馬上接下一個音。 */
+const isShortAndOffBeat = (start: Tick, value: NoteValue) =>
+  start % TICKS_PER_QUARTER !== 0 && durationOf(value) < TICKS_PER_QUARTER;
 
 /** 最後一個音停在主音，聽起來才像結束；和弦不含主音時停在和弦音。 */
 const closingTones = (chord: number[], tonic: number) => (chord.includes(tonic) ? [tonic] : chord);

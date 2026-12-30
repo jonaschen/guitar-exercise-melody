@@ -1,5 +1,6 @@
 import type { Bar, ChordEvent, DrumPiece, Exercise, MelodyEvent } from '../../domain/exercise';
 import { STRING_NUMBERS } from '../../domain/fretboard';
+import { isFlatFifth, parseChord } from '../../domain/harmony';
 import type { NoteValue } from '../../domain/time';
 
 /** 音軌在樂譜中的順序。 */
@@ -19,7 +20,7 @@ export function toAlphaTex(exercise: Exercise): string {
     TUNING,
     `\\ks ${key}`,
     '\\ts (4 4)',
-    ...barLines(bars, (bar) => bar.melody.map(melodyBeat)),
+    ...barLines(bars, (bar) => bar.melody.map((event) => melodyBeat(event, spelling(event, bar, key)))),
     `\\track "和弦" { ${GUITAR} }`,
     '\\staff {tabs}',
     TUNING,
@@ -40,8 +41,15 @@ function beat(content: string, value: NoteValue, extraEffects: string[] = []): s
   return `${content}.${value.base}${effects.length > 0 ? ` {${effects.join(' ')}}` : ''}`;
 }
 
-const melodyBeat = (event: MelodyEvent) =>
-  beat(event.kind === 'note' ? `${event.position.fret}.${event.position.string}` : 'r', event.value);
+const melodyBeat = (event: MelodyEvent, noteEffects: string) =>
+  beat(event.kind === 'note' ? `${event.position.fret}.${event.position.string}${noteEffects}` : 'r', event.value);
+
+/** AlphaTab 依調號決定升降記號，會把藍調的 b5 記成升四音，所以指定用降記號。 */
+function spelling(event: MelodyEvent, { chords }: Bar, key: string): string {
+  if (event.kind === 'rest') return '';
+  const chord = chords.findLast(({ start }) => start <= event.start) ?? chords[0]!;
+  return isFlatFifth(event.pitch, key, parseChord(chord.symbol)) ? '{acc b}' : '';
+}
 
 /** `\chord` 由第 1 弦寫到第 6 弦，和一般和弦譜的寫法相反。 */
 function chordDefinitions(bars: Bar[]): string[] {

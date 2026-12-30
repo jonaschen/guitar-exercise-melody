@@ -20,7 +20,7 @@ import { seededRandom, type Random } from './random';
 import { generateRhythm } from './rhythmGenerator';
 
 /** 產生規則改變、同一個 seed 會得到不同曲子時遞增。 */
-const GENERATOR_VERSION = '1';
+const GENERATOR_VERSION = '2';
 const MAX_ATTEMPTS = 20;
 
 export type GenerationResult = { ok: true; exercise: Exercise } | { ok: false; reason: string };
@@ -77,7 +77,8 @@ function compose(
   const harmony = generateHarmony({ key, barCount, progressions: genre.progressions, shapes }, random);
   const rhythm = generateRhythm(barCount, genre.rhythms, { allowsValue }, random);
   const chords = harmony.map(({ chord }) => chord);
-  const melody = generateMelody({ key, scaleDegrees: genre.scaleDegrees, chords, rhythm, frets, maxLeap }, random);
+  const { scale, passingTones } = genre;
+  const melody = generateMelody({ key, scale, passingTones, chords, rhythm, frets, maxLeap }, random);
   if (!melody) return null;
   const positions = solveFingering(
     melody.flat().filter((pitch) => pitch !== null),

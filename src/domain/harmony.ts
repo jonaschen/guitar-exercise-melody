@@ -51,6 +51,12 @@ export function parseChord(symbol: string): Chord {
   return { root, quality };
 }
 
+const FLAT_FIFTH = 6;
+
+/** 這個音在此時是不是藍調的 b5：比主音高 6 個半音，又不是當下和弦的組成音（那時是升四音）。 */
+export const isFlatFifth = (pitch: number, key: string, chord: Chord): boolean =>
+  wrap(pitch - pitchClassOf(key)) === FLAT_FIFTH && !chordTones(chord).includes(wrap(pitch));
+
 /** 和弦的組成音，由根音開始。 */
 export const chordTones = ({ root, quality }: Chord): PitchClass[] =>
   CHORDS[quality].intervals.map((interval) => wrap(pitchClassOf(root) + interval));
