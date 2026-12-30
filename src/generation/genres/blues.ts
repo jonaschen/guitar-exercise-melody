@@ -17,8 +17,8 @@ const [hr, qr] = [rest(half), rest(quarter)];
 export const blues: GenreProfile = {
   barCounts: [12],
   progressions: [[I, I, I, I, IV, IV, I, I, V, IV, I, V]],
-  /** 藍調音階中不需升降的三個音；降三、降五、降七由 US-13 加入 */
-  scaleDegrees: [1, 4, 5],
+  scale: [0, 3, 5, 7, 10], // 小調五聲
+  passingTones: [6], // b5，與上面合起來就是藍調音階；停在這個音上會像彈錯
   rhythms: {
     // 一句唱、一句留白，所以休止比流行多
     phrase: [

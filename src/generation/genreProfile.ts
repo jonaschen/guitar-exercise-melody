@@ -25,8 +25,10 @@ export type RhythmPattern = readonly RhythmStep[];
 export interface GenreProfile {
   barCounts: readonly number[];
   progressions: readonly Progression[];
-  /** 旋律在和弦音以外可以使用的音 */
-  scaleDegrees: readonly ScaleDegree[];
+  /** 旋律在和弦音以外可以使用的音，以高於主音幾個半音表示 */
+  scale: readonly number[];
+  /** 只能短暫經過的音，表示法同上：在正拍之間彈一下，下一個音緊接著走到隔壁的半音 */
+  passingTones: readonly number[];
   rhythms: {
     /** 樂句中間的小節 */
     phrase: readonly RhythmPattern[];

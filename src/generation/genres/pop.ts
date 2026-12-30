@@ -20,7 +20,8 @@ export const pop: GenreProfile = {
     [I, V, vi, IV],
     [I, IV, V, I],
   ],
-  scaleDegrees: [1, 2, 3, 5, 6],
+  scale: [0, 2, 4, 7, 9], // 大調五聲
+  passingTones: [],
   rhythms: {
     phrase: [
       [q, q, q, q],

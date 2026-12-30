@@ -139,3 +139,35 @@ describe('toAlphaTex：固定曲子沒用到的時值', () => {
     expect(parsedMelodyOf(beats(TRACK.melody))).toEqual(melodyOf(exercise));
   });
 });
+
+describe('toAlphaTex：降五音的記號', () => {
+  const eighth: NoteValue = { base: 8, dotted: false, triplet: false };
+  /** 在指定的調與和弦上，彈一小節同一個音，回傳譜上的記號。 */
+  const accidentalOf = (key: string, symbol: string, position: { string: 1 | 2 | 3 | 4; fret: number }) => {
+    const { chords, drums } = sampleExercise.bars[0]!;
+    const melody = Array.from({ length: 8 }, (_, index) => ({
+      kind: 'note' as const, start: index * 480, value: eighth, position, pitch: pitchAt(position),
+    }));
+    const { diagnostics, beats } = parse({
+      ...sampleExercise,
+      request: { ...sampleExercise.request, key },
+      bars: [{ melody, chords: chords.map((chord) => ({ ...chord, symbol })), drums }],
+    });
+    expect(diagnostics).toEqual([]);
+    expect(beats(TRACK.melody)[0]!.notes[0]!.realValue).toBe(pitchAt(position));
+    return alphaTab.model.NoteAccidentalMode[beats(TRACK.melody)[0]!.notes[0]!.accidentalMode];
+  };
+
+  it('藍調的 b5 記成降 B、降 E，不是升 A、升 D', () => {
+    expect(accidentalOf('E', 'E7', { string: 3, fret: 3 })).toBe('ForceFlat');
+    expect(accidentalOf('A', 'A7', { string: 2, fret: 4 })).toBe('ForceFlat');
+  });
+
+  it('同一個音是和弦的組成音時照和弦記，例如 G 調 A 和弦的升 C', () => {
+    expect(accidentalOf('G', 'A', { string: 2, fret: 2 })).toBe('Default');
+  });
+
+  it('其他音照調號', () => {
+    expect(accidentalOf('E', 'E7', { string: 3, fret: 0 })).toBe('Default');
+  });
+});

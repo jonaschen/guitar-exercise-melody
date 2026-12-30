@@ -2,7 +2,7 @@ import { assert, constant, constantFrom, integer, property, record } from 'fast-
 import { describe, expect, it } from 'vitest';
 import type { Exercise, ExerciseRequest, GenreId } from '../domain/exercise';
 import { findViolations } from '../domain/exerciseRules';
-import { chordTones, parseChord } from '../domain/harmony';
+import { chordTones, parseChord, pitchClassOf } from '../domain/harmony';
 import { durationOf } from '../domain/time';
 import { generateExercise } from './generateExercise';
 import { GENRES } from './genres';
@@ -107,7 +107,6 @@ describe.each(Object.keys(GENRES) as GenreId[])('GenreProfile 契約：%s、初�
     expect(SEEDS.map((seed) => generate({ ...change, seed }))).toEqual(songs);
     expect(new Set(songs.map((song) => JSON.stringify(song.bars))).size).toBe(SEEDS.length);
   });
-
 });
 
 describe('generateExercise：流行、初階', () => {
@@ -132,7 +131,7 @@ describe('generateExercise：流行、初階', () => {
   it('保留原本的設定與產生器版本', () => {
     const exercise = generate({ seed: 12 });
     expect(exercise.request).toEqual({ ...REQUEST, seed: 12 });
-    expect(exercise.generatorVersion).toBe('1');
+    expect(exercise.generatorVersion).toBe('2');
   });
 });
 
@@ -145,6 +144,45 @@ describe('generateExercise：藍調、初階', () => {
     ['A', 'A7 A7 A7 A7 D7 D7 A7 A7 E7 D7 A7 E7'],
   ])('%s 調的 12 小節和弦，每個 seed 都相同', (key, expected) => {
     for (const seed of SEEDS) expect(symbols(key, seed)).toBe(expected);
+  });
+
+  const FLAT_FIFTH: Record<string, number> = { E: 10, A: 3 }; // Bb、Eb
+  const notes = (key: string, seed: number) =>
+    generate({ genre: 'blues', key, barCount: 12, seed }).bars.flatMap(({ melody, chords }) =>
+      melody.flatMap((event) => (event.kind === 'note' ? [{ ...event, chord: chords[0]!.symbol }] : [])),
+    );
+  const pitchClasses = (key: string, seed: number) => notes(key, seed).map(({ pitch }) => pitch % 12);
+
+  it.each([
+    ['E', 'E G A Bb B D'],
+    ['A', 'A C D Eb E G'],
+  ])('%s 調的旋律只使用藍調音階或當下和弦的組成音', (key, scale) => {
+    const inScale = scale.split(' ').map(pitchClassOf);
+    for (const seed of SEEDS) {
+      for (const { pitch, chord } of notes(key, seed)) {
+        expect([...inScale, ...chordTones(parseChord(chord))]).toContain(pitch % 12);
+      }
+    }
+    const used = new Set(SEEDS.flatMap((seed) => pitchClasses(key, seed)));
+    expect(inScale.filter((tone) => !used.has(tone))).toEqual([]);
+  });
+
+  it.each(['E', 'A'])('%s 調的 8 首中至少有 1 首出現 b5', (key) => {
+    const songs = SEEDS.slice(0, 8).filter((seed) => pitchClasses(key, seed).includes(FLAT_FIFTH[key]!));
+    expect(songs.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it.each(['E', 'A'])('%s 調的 b5 只是經過：八分音符，下一個音緊接在隔壁半音', (key) => {
+    for (const seed of SEEDS) {
+      const played = notes(key, seed);
+      played.forEach(({ pitch, value, start }, index) => {
+        if (pitch % 12 !== FLAT_FIFTH[key]) return;
+        const next = played[index + 1]!;
+        expect(value.base).toBe(8);
+        expect(next.start).toBe(start + 480);
+        expect(Math.abs(next.pitch - pitch)).toBe(1);
+      });
+    }
   });
 });
 
