@@ -2,7 +2,7 @@ import { assert, constant, constantFrom, integer, property, record } from 'fast-
 import { describe, expect, it } from 'vitest';
 import type { DrumPiece, Exercise, ExerciseRequest, GenreId } from '../domain/exercise';
 import { findViolations } from '../domain/exerciseRules';
-import { chordTones, parseChord, pitchClassOf } from '../domain/harmony';
+import { chordTones, majorScale, parseChord, pitchClassOf } from '../domain/harmony';
 import { durationOf } from '../domain/time';
 import { generateExercise } from './generateExercise';
 import { GENRES } from './genres';
@@ -142,6 +142,7 @@ describe('generateExercise：藍調、初階', () => {
   it.each([
     ['E', 'E7 E7 E7 E7 A7 A7 E7 E7 B7 A7 E7 B7'],
     ['A', 'A7 A7 A7 A7 D7 D7 A7 A7 E7 D7 A7 E7'],
+    ['D', 'D7 D7 D7 D7 G7 G7 D7 D7 A7 G7 D7 A7'],
   ])('%s 調的 12 小節和弦，每個 seed 都相同', (key, expected) => {
     for (const seed of SEEDS) expect(symbols(key, seed)).toBe(expected);
   });
@@ -160,7 +161,7 @@ describe('generateExercise：藍調、初階', () => {
     }
   });
 
-  const FLAT_FIFTH: Record<string, number> = { E: 10, A: 3 }; // Bb、Eb
+  const FLAT_FIFTH: Record<string, number> = { E: 10, A: 3, D: 8 }; // Bb、Eb、Ab
   const notes = (key: string, seed: number) =>
     generate({ genre: 'blues', key, barCount: 12, seed }).bars.flatMap(({ melody, chords }) =>
       melody.flatMap((event) => (event.kind === 'note' ? [{ ...event, chord: chords[0]!.symbol }] : [])),
@@ -170,6 +171,7 @@ describe('generateExercise：藍調、初階', () => {
   it.each([
     ['E', 'E G A Bb B D'],
     ['A', 'A C D Eb E G'],
+    ['D', 'D F G Ab A C'],
   ])('%s 調的旋律只使用藍調音階或當下和弦的組成音', (key, scale) => {
     const inScale = scale.split(' ').map(pitchClassOf);
     for (const seed of SEEDS) {
@@ -181,12 +183,12 @@ describe('generateExercise：藍調、初階', () => {
     expect(inScale.filter((tone) => !used.has(tone))).toEqual([]);
   });
 
-  it.each(['E', 'A'])('%s 調的 8 首中至少有 1 首出現 b5', (key) => {
+  it.each(['E', 'A', 'D'])('%s 調的 8 首中至少有 1 首出現 b5', (key) => {
     const songs = SEEDS.slice(0, 8).filter((seed) => pitchClasses(key, seed).includes(FLAT_FIFTH[key]!));
     expect(songs.length).toBeGreaterThanOrEqual(1);
   });
 
-  it.each(['E', 'A'])('%s 調的 b5 只是經過：八分音符，下一個音緊接在隔壁半音', (key) => {
+  it.each(['E', 'A', 'D'])('%s 調的 b5 只是經過：八分音符，下一個音緊接在隔壁半音', (key) => {
     for (const seed of SEEDS) {
       const played = notes(key, seed);
       played.forEach(({ pitch, value, start }, index) => {
@@ -200,9 +202,58 @@ describe('generateExercise：藍調、初階', () => {
   });
 });
 
+describe('generateExercise：爵士、初階', () => {
+  const jazz = (key: string, seed: number, barCount = 4) => generate({ genre: 'jazz', key, barCount, seed });
+  const symbols = (exercise: Exercise) => exercise.bars.map(({ chords }) => chords[0]!.symbol).join(' ');
+
+  it.each([
+    ['C', 'Dm7 G7 Cmaj7 Cmaj7'],
+    ['G', 'Am7 D7 Gmaj7 Gmaj7'],
+    ['D', 'Em7 A7 Dmaj7 Dmaj7'],
+  ])('%s 調的 4 小節是 ii–V–I–I，8 小節時重複一次', (key, expected) => {
+    for (const seed of SEEDS) expect(symbols(jazz(key, seed))).toBe(expected);
+    expect(symbols(jazz(key, 1, 8))).toBe(`${expected} ${expected}`);
+  });
+
+  it.each(['C', 'G', 'D'])('%s 調的第 1、3 拍若是音符，必為當下和弦的組成音', (key) => {
+    let onBeat3 = 0;
+    for (const seed of SEEDS) {
+      for (const { melody, chords } of jazz(key, seed, 8).bars) {
+        for (const event of melody) {
+          if (event.kind === 'rest' || event.start % 1920 !== 0) continue;
+          if (event.start > 0) onBeat3++;
+          expect(chordTones(parseChord(chords[0]!.symbol))).toContain(event.pitch % 12);
+        }
+      }
+    }
+    expect(onBeat3).toBeGreaterThan(SEEDS.length);
+  });
+
+  it.each(['C', 'G', 'D'])('%s 調的旋律只使用大調音階，而且七個音都用得到', (key) => {
+    const scale = majorScale(key).map(pitchClassOf);
+    const used = new Set(SEEDS.flatMap((seed) => pitchesOf(jazz(key, seed)).map((pitch) => pitch % 12)));
+    expect([...used].sort()).toEqual(scale.sort());
+  });
+
+  it('節奏是搖擺，搖擺鈸敲「1、2 &、3、4 &」，踩鈸在 2、4', () => {
+    const exercise = jazz('C', 1);
+    expect(exercise.feel).toBe('swing');
+    for (const { drums } of exercise.bars) {
+      expect(drums.map(({ start, pieces }) => `${start / 960 + 1} ${pieces.join('+')}`)).toEqual([
+        '1 ride',
+        '2 ride+hihat',
+        '2.5 ride',
+        '3 ride',
+        '4 ride+hihat',
+        '4.5 ride',
+      ]);
+    }
+  });
+});
+
 describe('generateExercise：無法產生', () => {
   it.each([
-    ['尚未提供的曲風', { genre: 'jazz' as const }, '曲風'],
+    ['沒有的曲風', { genre: 'rock' as GenreId }, '曲風'],
     ['尚未提供的程度', { level: 'intermediate' as const }, '程度'],
     ['開放和弦彈不了的調', { key: 'E' }, 'E'],
     ['不是調的名稱', { key: 'H' }, 'H'],
@@ -214,6 +265,7 @@ describe('generateExercise：無法產生', () => {
     ['小節數不符', { barCount: 5 }, '4、8'],
     ['藍調固定 12 小節', { genre: 'blues' as const, key: 'E' }, '12'],
     ['藍調沒有開放按法的調', { genre: 'blues' as const, key: 'G', barCount: 12 }, 'G'],
+    ['爵士沒有開放按法的調', { genre: 'jazz' as const, key: 'A' }, 'A'],
   ])('%s：回傳原因，不會丟出例外', (_name, change, mentioned) => {
     const result = generateExercise({ ...REQUEST, ...change });
     expect(result).toEqual({ ok: false, reason: expect.stringContaining(mentioned) as string });

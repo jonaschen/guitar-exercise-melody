@@ -8,7 +8,12 @@ export const TRACK = { melody: 0, chords: 1, drums: 2 } as const;
 
 const GUITAR = 'instrument acousticguitarsteel';
 const TUNING = '\\tuning (E4 B3 G3 D3 A2 E2)';
-const DRUM_ARTICULATIONS: Record<DrumPiece, string> = { kick: 'KickHit', snare: 'SnareHit', ride: 'RideMiddle' };
+const DRUM_ARTICULATIONS: Record<DrumPiece, string> = {
+  kick: 'KickHit',
+  snare: 'SnareHit',
+  ride: 'RideMiddle',
+  hihat: 'PedalHiHatHit',
+};
 
 export function toAlphaTex(exercise: Exercise): string {
   const { key, tempo } = exercise.request;

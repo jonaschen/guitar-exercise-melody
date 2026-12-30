@@ -314,6 +314,13 @@ describe('播放器', () => {
     expect(peak()).toBeGreaterThan(0.01);
   });
 
+  it.each(['KickHit', 'SnareHit', 'RideMiddle', 'PedalHiHatHit'])('音色檔有 %s 的聲音', (articulation) => {
+    const score = parse(`\\track "D" { instrument percussion } \\articulation defaults ${articulation}.4 r.4 r.2 |`);
+    const [first] = soundsIn(synthesize(toMidi(score), 'music'));
+    expect(first?.beat).toBeCloseTo(0, 1);
+    expect(first?.peak).toBeGreaterThan(0.01);
+  });
+
   it('停止再播放、重新載入後，各軌的靜音與音量不變', () => {
     const drums = () =>
       parse('\\track "D" { instrument percussion } \\articulation defaults ' + Array(5).fill('KickHit.4 KickHit.4 KickHit.4 KickHit.4').join(' | '));

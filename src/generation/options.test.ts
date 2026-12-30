@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { GenreId } from '../domain/exercise';
 import { generateExercise } from './generateExercise';
 import { optionsFor } from './options';
 
@@ -6,7 +7,7 @@ describe('optionsFor', () => {
   const options = optionsFor('pop', 'beginner');
 
   it('只列出已完成的曲風與程度', () => {
-    expect(options.genres).toEqual(['pop', 'blues']);
+    expect(options.genres).toEqual(['pop', 'blues', 'jazz']);
     expect(options.levels).toEqual(['beginner']);
   });
 
@@ -14,8 +15,12 @@ describe('optionsFor', () => {
     expect(options).toMatchObject({ keys: ['G', 'D', 'A'], tempo: { min: 60, max: 90 }, barCounts: [4, 8] });
   });
 
-  it('藍調、初階：調是 A、E，固定 12 小節', () => {
-    expect(optionsFor('blues', 'beginner')).toMatchObject({ keys: ['A', 'E'], barCounts: [12] });
+  it('藍調、初階：調是 D、A、E，固定 12 小節', () => {
+    expect(optionsFor('blues', 'beginner')).toMatchObject({ keys: ['D', 'A', 'E'], barCounts: [12] });
+  });
+
+  it('爵士、初階：調是 C、G、D，4 或 8 小節', () => {
+    expect(optionsFor('jazz', 'beginner')).toMatchObject({ keys: ['C', 'G', 'D'], barCounts: [4, 8] });
   });
 
   it.each(options.genres)('%s：列出的每一種組合都能產生，速度包含頭尾', (genre) => {
@@ -41,7 +46,7 @@ describe('optionsFor', () => {
     }
   });
 
-  it('還沒完成的曲風會說明', () => {
-    expect(() => optionsFor('jazz', 'beginner')).toThrow('jazz');
+  it('沒有的曲風會說明', () => {
+    expect(() => optionsFor('rock' as GenreId, 'beginner')).toThrow('rock');
   });
 });

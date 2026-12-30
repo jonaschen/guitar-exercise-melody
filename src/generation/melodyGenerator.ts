@@ -4,7 +4,7 @@ import { durationOf, inSequence, TICKS_PER_QUARTER, type NoteValue, type Tick } 
 import type { GenreProfile, RhythmPattern } from './genreProfile';
 import type { Random } from './random';
 
-export interface MelodyOptions extends Pick<GenreProfile, 'scale' | 'passingTones'> {
+export interface MelodyOptions extends Pick<GenreProfile, 'scale' | 'passingTones' | 'chordToneBeats'> {
   key: string;
   /** 每小節一個和弦與一種節奏 */
   chords: readonly Chord[];
@@ -33,7 +33,7 @@ const TASTE = {
 
 /** 每小節的音高，休止為 null。走到沒有音可選時回傳 null，由呼叫端重選。 */
 export function generateMelody(options: MelodyOptions, random: Random): (MidiPitch | null)[][] | null {
-  const { chords, rhythm, maxLeap } = options;
+  const { chords, rhythm, maxLeap, chordToneBeats } = options;
   const tonic = pitchClassOf(options.key);
   const inKey = (steps: readonly number[]) => steps.map((step) => (tonic + step) % 12);
   const [scale, passing] = [inKey(options.scale), inKey(options.passingTones)];
@@ -56,7 +56,7 @@ export function generateMelody(options: MelodyOptions, random: Random): (MidiPit
       const targets =
         played.length === lastNote
           ? closingTones(chord, tonic)
-          : start === 0
+          : chordToneBeats.includes(start)
             ? chord
             : [...scale, ...chord, ...(canPass ? passing : [])];
       const reach: number = resolving ? 1 : maxLeap;

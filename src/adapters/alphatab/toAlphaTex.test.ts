@@ -149,14 +149,14 @@ describe('toAlphaTex：搖擺的曲子', () => {
     expect(parse(sampleExercise).score.masterBars[0]!.tripletFeel).toBe(alphaTab.model.TripletFeel.NoTripletFeel);
   });
 
-  it('同一拍可以同時敲大鼓與搖擺鈸', () => {
+  it('同一拍可以同時敲多種鼓', () => {
     const bars = sampleExercise.bars.slice(0, 1).map((bar) => ({
       ...bar,
-      drums: [{ start: 0, value: { base: 1, dotted: false, triplet: false } as const, pieces: ['kick', 'ride'] as const }],
+      drums: [{ start: 0, value: { base: 1, dotted: false, triplet: false } as const, pieces: ['kick', 'ride', 'hihat'] as const }],
     }));
     const { diagnostics, beats } = parse({ ...sampleExercise, bars });
     expect(diagnostics).toEqual([]);
-    expect(beats(TRACK.drums)[0]!.notes.map((note) => note.realValue).sort()).toEqual([35, 51]);
+    expect(beats(TRACK.drums)[0]!.notes.map((note) => note.realValue).sort()).toEqual([35, 44, 51]);
   });
 });
 

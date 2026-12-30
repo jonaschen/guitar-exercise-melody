@@ -39,7 +39,8 @@ export interface ChordEvent {
   voicing: Voicing;
 }
 
-export type DrumPiece = 'kick' | 'snare' | 'ride';
+/** hihat 是用腳踩的踩鈸。 */
+export type DrumPiece = 'kick' | 'snare' | 'ride' | 'hihat';
 
 export interface DrumEvent {
   start: Tick;

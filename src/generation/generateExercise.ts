@@ -77,8 +77,8 @@ function compose(
   const harmony = generateHarmony({ key, barCount, progressions: genre.progressions, shapes }, random);
   const rhythm = generateRhythm(barCount, genre.rhythms, { allowsValue }, random);
   const chords = harmony.map(({ chord }) => chord);
-  const { scale, passingTones } = genre;
-  const melody = generateMelody({ key, scale, passingTones, chords, rhythm, frets, maxLeap }, random);
+  const { scale, passingTones, chordToneBeats } = genre;
+  const melody = generateMelody({ key, scale, passingTones, chordToneBeats, chords, rhythm, frets, maxLeap }, random);
   if (!melody) return null;
   const positions = solveFingering(
     melody.flat().filter((pitch) => pitch !== null),

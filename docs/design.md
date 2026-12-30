@@ -146,7 +146,7 @@ type MelodyEvent =
 
 interface ChordEvent { start: Tick; value: NoteValue; symbol: string; voicing: Voicing }
 
-interface DrumEvent { start: Tick; value: NoteValue; pieces: DrumPiece[] } // 同時敲的鼓：'kick' | 'snare' | 'ride'，之後再加
+interface DrumEvent { start: Tick; value: NoteValue; pieces: DrumPiece[] } // 同時敲的鼓：'kick' | 'snare' | 'ride' | 'hihat'
 
 // start 從該小節開頭算起
 interface Bar { melody: MelodyEvent[]; chords: ChordEvent[]; drums: DrumEvent[] }
@@ -240,7 +240,7 @@ ExerciseRequest
 | 和弦進行 | I–V–vi–IV、I–IV–V–I 等 | 12 小節：I×4、IV×2、I×2、V、IV、I、V | ii–V–I–I |
 | 音階 | 大調五聲、自然大調 | 藍調音階（小調五聲加 b5，b5 只作經過音） | 大調音階，強拍優先落在和弦音 |
 | 律動 | 直拍 | 搖擺 | 搖擺 |
-| 隱藏鼓組 | 大鼓 1、3，小鼓 2、4 | 同左，加搖擺鈸：1、2 &、3、4 & | 搖擺鈸，踩鈸 2、4 |
+| 隱藏鼓組 | 大鼓 1、3，小鼓 2、4 | 同左，加搖擺鈸：1、2 &、3、4 & | 搖擺鈸同左，踩鈸 2、4，沒有大鼓與小鼓 |
 
 **可選的調由按法庫推算，不寫死。** 初階只能用開放和弦，而「I–V–vi–IV」在 C、G、D、A、E 五個常用調中，只有 G 調四個和弦（G、D、Em、C）都有基本開放按法；C 調會用到 F，D 調會用到 Bm。因此系統會用按法庫檢查「調 × 進行」：只要有一種進行可行，該調就可選；產生時再從該調可行的進行中，依 seed 挑一種。
 
@@ -255,7 +255,7 @@ ExerciseRequest
 | E | `022100` | G7 | `320001` | Gmaj7 | `320002` |
 | Em | `022000` | | | Dmaj7 | `xx0222` |
 
-這個庫可支援：流行 I–V–vi–IV 的 G 調，以及 I–IV–V–I 的 G、D、A 調；藍調 E 調（E7、A7、B7）與 A 調（A7、D7、E7）；爵士 C、G、D 調的 ii–V–I。
+這個庫可支援：流行 I–V–vi–IV 的 G 調，以及 I–IV–V–I 的 G、D、A 調；藍調 E 調（E7、A7、B7）、A 調（A7、D7、E7）與 D 調（D7、G7、A7）；爵士 C、G、D 調的 ii–V–I。
 
 ### 5.5 指法求解
 
@@ -268,7 +268,7 @@ ExerciseRequest
 ### 5.6 節奏與選音
 
 - **節奏**：每 4 小節一句，排成 A B A 加收尾，重複的 A 讓旋律有記憶點。節奏型是曲風的資料，超出程度的會先排除。
-- **選音**：每小節第 1 拍只用和弦音；其他位置可用曲風的音階與當下的和弦音，第 3 拍偏好和弦音。
+- **選音**：曲風列出只能用和弦音的位置（`chordToneBeats`），流行與藍調是第 1 拍，爵士是第 1、3 拍；其他位置可用曲風的音階與當下的和弦音，第 3 拍偏好和弦音。
 - **經過音**：曲風可以指定只能短暫經過的音，例如藍調的 b5。它只出現在兩拍之間的八分音符，下一個音緊接著走到隔壁的半音。
 - **走向**：偏好級進與小跳，大跳之後偏好反向，並靠近把位音域的中央。同一個音最多連續三次。
 - **結尾**：和弦含有主音時，最後一個音停在主音。

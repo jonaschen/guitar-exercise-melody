@@ -18,7 +18,7 @@ const choices = (group: string) =>
 describe('SettingsPanel', () => {
   it('只顯示已完成的選項', () => {
     setUp();
-    expect(choices('曲風')).toEqual(['流行', '藍調']);
+    expect(choices('曲風')).toEqual(['流行', '藍調', '爵士']);
     expect(choices('程度')).toEqual(['初階']);
     expect(choices('調')).toEqual(['G', 'D', 'A']);
     expect(choices('長度')).toEqual(['4 小節', '8 小節']);
@@ -28,14 +28,14 @@ describe('SettingsPanel', () => {
     const { onGenerate, submit } = setUp();
     fireEvent.change(screen.getByRole('slider', { name: '速度' }), { target: { value: '66' } });
     fireEvent.click(screen.getByRole('radio', { name: '藍調' }));
-    expect(choices('調')).toEqual(['A', 'E']);
+    expect(choices('調')).toEqual(['D', 'A', 'E']);
     expect(choices('長度')).toEqual(['12 小節']);
     submit();
-    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, genre: 'blues', key: 'A', tempo: 66, barCount: 12 });
+    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, genre: 'blues', key: 'D', tempo: 66, barCount: 12 });
 
     fireEvent.click(screen.getByRole('radio', { name: '流行' }));
     submit();
-    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, key: 'A', tempo: 66, barCount: 4 });
+    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, key: 'D', tempo: 66, barCount: 4 });
   });
 
   it('速度只能在 60–90 BPM', () => {
