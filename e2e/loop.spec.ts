@@ -103,13 +103,17 @@ test('點譜或在譜上拖曳，不會改變循環範圍', async ({ page }) => 
 test('改變視窗寬度後，標示仍在原本的小節', async ({ page }) => {
   await open(page);
   await loop(page, 1, 1);
+  const before = await boxOf(page, '.at-cursor-bar');
   await page.setViewportSize({ width: 1024, height: 900 });
-  await expect
-    .poll(async () => {
-      const [range, bar] = [await boxOf(page, '.at-selection > *'), await boxOf(page, '.at-cursor-bar')];
-      return Math.abs(range.x + range.width - bar.x - bar.width) + Math.abs(range.y - bar.y);
-    })
-    .toBeLessThan(10);
+  // 重新排版時標示會換成新的元素，讀到舊元素就重試；第 1 小節變寬才表示新的排版已完成
+  await expect(async () => {
+    const [range, bar] = await Promise.all(
+      ['.at-selection > *', '.at-cursor-bar'].map((selector) => page.locator(selector).first().boundingBox()),
+    );
+    expect(Math.abs(bar!.width - before.width)).toBeGreaterThan(5);
+    expect(Math.abs(range!.x + range!.width - bar!.x - bar!.width)).toBeLessThan(8);
+    expect(Math.abs(range!.y - bar!.y)).toBeLessThan(2);
+  }).toPass();
 });
 
 test('音色檔載入完成前設定的循環，播放時有效', async ({ page }) => {
