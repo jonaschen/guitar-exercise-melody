@@ -102,7 +102,7 @@ interface Mixer {
   setVolume(part: Part, volume: number): void;
 }
 interface PracticeFeel {
-  apply(planner: (barCount: number) => PlaybackPlan): void; // 換曲後小節數可能不同，所以交出算法
+  apply(planner: (exercise: Exercise) => PlaybackPlan): void; // 換曲後要重算，所以交出算法
 }
 
 // 定義在 domain，由 practice 算出，adapter 只負責套用
@@ -146,7 +146,7 @@ type MelodyEvent =
 
 interface ChordEvent { start: Tick; value: NoteValue; symbol: string; voicing: Voicing }
 
-interface DrumEvent { start: Tick; value: NoteValue; piece: DrumPiece } // 'kick' | 'snare'，之後再加
+interface DrumEvent { start: Tick; value: NoteValue; pieces: DrumPiece[] } // 同時敲的鼓：'kick' | 'snare' | 'ride'，之後再加
 
 // start 從該小節開頭算起
 interface Bar { melody: MelodyEvent[]; chords: ChordEvent[]; drums: DrumEvent[] }
@@ -240,7 +240,7 @@ ExerciseRequest
 | 和弦進行 | I–V–vi–IV、I–IV–V–I 等 | 12 小節：I×4、IV×2、I×2、V、IV、I、V | ii–V–I–I |
 | 音階 | 大調五聲、自然大調 | 藍調音階（小調五聲加 b5，b5 只作經過音） | 大調音階，強拍優先落在和弦音 |
 | 律動 | 直拍 | 搖擺 | 搖擺 |
-| 隱藏鼓組 | 大鼓 1、3，小鼓 2、4 | 同左，加搖擺鈸 | 搖擺鈸，踩鈸 2、4 |
+| 隱藏鼓組 | 大鼓 1、3，小鼓 2、4 | 同左，加搖擺鈸：1、2 &、3、4 & | 搖擺鈸，踩鈸 2、4 |
 
 **可選的調由按法庫推算，不寫死。** 初階只能用開放和弦，而「I–V–vi–IV」在 C、G、D、A、E 五個常用調中，只有 G 調四個和弦（G、D、Em、C）都有基本開放按法；C 調會用到 F，D 調會用到 Bm。因此系統會用按法庫檢查「調 × 進行」：只要有一種進行可行，該調就可選；產生時再從該調可行的進行中，依 seed 挑一種。
 
@@ -312,6 +312,8 @@ adapter 的做法（SP-02 選定）：
 3. 立刻還原樂譜，排版不受影響。
 4. 重新繪譜。游標會沿用載入前的查詢結果，重新繪譜完成時才會清掉。剛載入新曲子時本來就會繪譜，緊接著 `tex()` 做完前三步即可。
 
+實作時把前三步放在 `loadMidiForScore()` 的覆寫裡（`TimedAlphaTabApi`），所以 AlphaTab 自己決定重新載入時也會套用。改搖擺率時，播放位置一併換算到譜上的同一個位置，停在反拍的音就仍停在那個音。
+
 不採用直接搬移 MIDI 事件的做法：游標不會跟著動，而且刷弦時只有第一條弦剛好落在 480 tick，其餘各弦會留在原位。
 
 不用 AlphaTab 內建的搖擺，因為它只有固定比例，而且只處理成對的八分音符。附點四分音符後的八分音符會留在直拍位置，和鼓組對不上。
@@ -327,7 +329,11 @@ adapter 的做法（SP-02 選定）：
 - 搖擺曲風不產生十六分音符，避免與反拍平移互相干擾。
 - 落在反拍的節拍器聲也跟著平移。
 
-**游標**：AlphaTab 約每 70 ms 才更新一次游標，長短音交替時，短音的速度會多延續一段，使下一個音的游標早到。用 `customCursorHandler` 在每次換音時先放回正確位置，可以消除。US-14 一起加入。
+**游標**：AlphaTab 約每 70 ms 才更新一次游標，長短音交替時，短音的速度會多延續一段，使下一個音的游標早到。SP-02 用 `customCursorHandler` 在每次換音時先放回正確位置來消除，但游標會往回跳。
+
+US-14 改成更簡單的做法：搖擺時游標走到下一個音為止，等下一次更新再走，不會衝過頭，也不會往回跳。2026-12-30 量測（80 BPM、SR 3.0，3 次，每次前三小節的 16 個音），游標相對聲音的時間扣掉固定的輸出延遲後，反拍與正拍的中位數相差約 10 ms，個別的音最多早約 45 ms。直拍維持原本的動畫。
+
+以下是 SP-02 的量測，作為選擇做法的依據。
 
 2026-12-29 在無頭 Chrome 量測（100 BPM、SR 3.0，每種做法 3 次、每次正反拍各 16 個音），數字是「反拍游標相對聲音的時間」減去正拍的同一數值，取各次的中位數：
 

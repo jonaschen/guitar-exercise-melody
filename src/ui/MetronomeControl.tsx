@@ -1,11 +1,11 @@
 import { useId, useState } from 'react';
-import { DEFAULT_METRONOME, type MetronomeMode, type MetronomeSettings } from '../application/practice';
+import { DEFAULT_FEEL, type MetronomeMode, type MetronomeSettings } from '../application/practice';
 import { METRONOME_LABELS } from './labels';
 
 const MODES = Object.keys(METRONOME_LABELS) as MetronomeMode[];
 
 export function MetronomeControl({ onChange }: { onChange: (settings: MetronomeSettings) => void }) {
-  const [settings, setSettings] = useState(DEFAULT_METRONOME);
+  const [settings, setSettings] = useState(DEFAULT_FEEL.metronome);
   const modeId = useId();
   const update = (changed: Partial<MetronomeSettings>) => {
     const next = { ...settings, ...changed };

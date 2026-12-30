@@ -36,10 +36,10 @@ const strumTwice = (chord: (typeof chords)[number]): ChordEvent[] =>
   ]);
 
 const drums: Bar['drums'] = inSequence([
-  { piece: 'kick', value: quarter },
-  { piece: 'snare', value: quarter },
-  { piece: 'kick', value: quarter },
-  { piece: 'snare', value: quarter },
+  { pieces: ['kick'], value: quarter },
+  { pieces: ['snare'], value: quarter },
+  { pieces: ['kick'], value: quarter },
+  { pieces: ['snare'], value: quarter },
 ]);
 
 export const sampleExercise: Exercise = {
@@ -56,6 +56,7 @@ export const sampleExercise: Exercise = {
     seed: 0,
   },
   generatorVersion: 'sample',
+  feel: 'straight',
   bars: chords.map((chord, index) => ({
     melody: melodies[index]!,
     chords: strumTwice(chord),

@@ -39,12 +39,13 @@ export interface ChordEvent {
   voicing: Voicing;
 }
 
-export type DrumPiece = 'kick' | 'snare';
+export type DrumPiece = 'kick' | 'snare' | 'ride';
 
 export interface DrumEvent {
   start: Tick;
   value: NoteValue;
-  piece: DrumPiece;
+  /** 同時敲的鼓，至少一個 */
+  pieces: readonly DrumPiece[];
 }
 
 export interface Bar {
@@ -53,9 +54,13 @@ export interface Bar {
   drums: DrumEvent[];
 }
 
+/** 直拍，或播放時長短音交替的搖擺；譜上都寫成一般的八分音符。 */
+export type Feel = 'straight' | 'swing';
+
 export interface Exercise {
   request: ExerciseRequest;
   /** 產生規則改變時遞增；同一個版本與設定必定得到同一首曲子。 */
   generatorVersion: string;
+  feel: Feel;
   bars: Bar[];
 }

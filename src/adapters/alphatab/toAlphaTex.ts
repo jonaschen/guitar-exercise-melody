@@ -1,4 +1,4 @@
-import type { Bar, ChordEvent, DrumPiece, Exercise, MelodyEvent } from '../../domain/exercise';
+import type { Bar, ChordEvent, DrumEvent, DrumPiece, Exercise, MelodyEvent } from '../../domain/exercise';
 import { STRING_NUMBERS } from '../../domain/fretboard';
 import { isFlatFifth, parseChord } from '../../domain/harmony';
 import type { NoteValue } from '../../domain/time';
@@ -8,11 +8,11 @@ export const TRACK = { melody: 0, chords: 1, drums: 2 } as const;
 
 const GUITAR = 'instrument acousticguitarsteel';
 const TUNING = '\\tuning (E4 B3 G3 D3 A2 E2)';
-const DRUM_ARTICULATIONS: Record<DrumPiece, string> = { kick: 'KickHit', snare: 'SnareHit' };
+const DRUM_ARTICULATIONS: Record<DrumPiece, string> = { kick: 'KickHit', snare: 'SnareHit', ride: 'RideMiddle' };
 
 export function toAlphaTex(exercise: Exercise): string {
   const { key, tempo } = exercise.request;
-  const { bars } = exercise;
+  const { bars, feel } = exercise;
   return [
     `\\tempo ${tempo}`,
     `\\track "旋律" { ${GUITAR} }`,
@@ -20,6 +20,8 @@ export function toAlphaTex(exercise: Exercise): string {
     TUNING,
     `\\ks ${key}`,
     '\\ts (4 4)',
+    // 只標示在譜上；實際的長短由播放計畫決定
+    ...(feel === 'swing' ? ['\\tf t8'] : []),
     ...barLines(bars, (bar) => bar.melody.map((event) => melodyBeat(event, spelling(event, bar, key)))),
     `\\track "和弦" { ${GUITAR} }`,
     '\\staff {tabs}',
@@ -29,9 +31,12 @@ export function toAlphaTex(exercise: Exercise): string {
     ...chordLines(bars),
     '\\track "鼓" { instrument percussion }',
     '\\articulation defaults',
-    ...barLines(bars, (bar) => bar.drums.map(({ piece, value }) => beat(DRUM_ARTICULATIONS[piece], value))),
+    ...barLines(bars, (bar) => bar.drums.map(drumBeat)),
   ].join('\n');
 }
+
+const drumBeat = ({ pieces, value }: DrumEvent) =>
+  beat(`(${pieces.map((piece) => DRUM_ARTICULATIONS[piece]).join(' ')})`, value);
 
 const barLines = (bars: Bar[], beatsOf: (bar: Bar) => string[]) =>
   bars.map((bar) => `${beatsOf(bar).join(' ')} |`);

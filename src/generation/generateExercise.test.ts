@@ -1,6 +1,6 @@
 import { assert, constant, constantFrom, integer, property, record } from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { Exercise, ExerciseRequest, GenreId } from '../domain/exercise';
+import type { DrumPiece, Exercise, ExerciseRequest, GenreId } from '../domain/exercise';
 import { findViolations } from '../domain/exerciseRules';
 import { chordTones, parseChord, pitchClassOf } from '../domain/harmony';
 import { durationOf } from '../domain/time';
@@ -131,7 +131,7 @@ describe('generateExercise：流行、初階', () => {
   it('保留原本的設定與產生器版本', () => {
     const exercise = generate({ seed: 12 });
     expect(exercise.request).toEqual({ ...REQUEST, seed: 12 });
-    expect(exercise.generatorVersion).toBe('2');
+    expect(exercise.generatorVersion).toBe('3');
   });
 });
 
@@ -144,6 +144,20 @@ describe('generateExercise：藍調、初階', () => {
     ['A', 'A7 A7 A7 A7 D7 D7 A7 A7 E7 D7 A7 E7'],
   ])('%s 調的 12 小節和弦，每個 seed 都相同', (key, expected) => {
     for (const seed of SEEDS) expect(symbols(key, seed)).toBe(expected);
+  });
+
+  it('節奏是搖擺，流行則是直拍', () => {
+    expect(generate({ genre: 'blues', key: 'E', barCount: 12 }).feel).toBe('swing');
+    expect(generate().feel).toBe('straight');
+  });
+
+  it('鼓是大鼓 1、3，小鼓 2、4，加上搖擺鈸', () => {
+    for (const { drums } of generate({ genre: 'blues', key: 'E', barCount: 12 }).bars) {
+      const startsOf = (piece: DrumPiece) => drums.flatMap(({ start, pieces }) => (pieces.includes(piece) ? [start / 960 + 1] : []));
+      expect(startsOf('kick')).toEqual([1, 3]);
+      expect(startsOf('snare')).toEqual([2, 4]);
+      expect(startsOf('ride')).toEqual([1, 2, 2.5, 3, 4, 4.5]);
+    }
   });
 
   const FLAT_FIFTH: Record<string, number> = { E: 10, A: 3 }; // Bb、Eb

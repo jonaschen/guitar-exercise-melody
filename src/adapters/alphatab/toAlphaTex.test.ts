@@ -140,6 +140,26 @@ describe('toAlphaTex：固定曲子沒用到的時值', () => {
   });
 });
 
+describe('toAlphaTex：搖擺的曲子', () => {
+  it('標示搖擺記號，音符仍寫成一般的八分音符；直拍的曲子不標', () => {
+    const { score, diagnostics, beats } = parse({ ...sampleExercise, feel: 'swing' });
+    expect(diagnostics).toEqual([]);
+    expect(new Set(score.masterBars.map((bar) => bar.tripletFeel))).toEqual(new Set([alphaTab.model.TripletFeel.Triplet8th]));
+    expect(parsedMelodyOf(beats(TRACK.melody))).toEqual(melodyOf(sampleExercise));
+    expect(parse(sampleExercise).score.masterBars[0]!.tripletFeel).toBe(alphaTab.model.TripletFeel.NoTripletFeel);
+  });
+
+  it('同一拍可以同時敲大鼓與搖擺鈸', () => {
+    const bars = sampleExercise.bars.slice(0, 1).map((bar) => ({
+      ...bar,
+      drums: [{ start: 0, value: { base: 1, dotted: false, triplet: false } as const, pieces: ['kick', 'ride'] as const }],
+    }));
+    const { diagnostics, beats } = parse({ ...sampleExercise, bars });
+    expect(diagnostics).toEqual([]);
+    expect(beats(TRACK.drums)[0]!.notes.map((note) => note.realValue).sort()).toEqual([35, 51]);
+  });
+});
+
 describe('toAlphaTex：降五音的記號', () => {
   const eighth: NoteValue = { base: 8, dotted: false, triplet: false };
   /** 在指定的調與和弦上，彈一小節同一個音，回傳譜上的記號。 */

@@ -15,6 +15,7 @@ const w = note(plain(1));
 const qr: RhythmStep = { value: quarter, rest: true };
 
 export const pop: GenreProfile = {
+  feel: 'straight',
   barCounts: [4, 8],
   progressions: [
     [I, V, vi, IV],
@@ -39,9 +40,9 @@ export const pop: GenreProfile = {
   },
   strum: [half, half],
   drums: [
-    { piece: 'kick', value: quarter },
-    { piece: 'snare', value: quarter },
-    { piece: 'kick', value: quarter },
-    { piece: 'snare', value: quarter },
+    { pieces: ['kick'], value: quarter },
+    { pieces: ['snare'], value: quarter },
+    { pieces: ['kick'], value: quarter },
+    { pieces: ['snare'], value: quarter },
   ],
 };
