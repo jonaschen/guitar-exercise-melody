@@ -1,33 +1,24 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { SWING_RATIO } from '../application/practice';
-
-/** 停止拖曳多久後才套用。每次套用播放都會停頓一下，所以拖曳途中不套用。 */
-const SETTLE_MILLISECONDS = 250;
+import { useId, useState } from 'react';
+import { autoSwingRatio, SWING_RATIO, type SwingSetting } from '../application/practice';
 
 interface SwingControlProps {
-  initial: number;
-  onChange: (ratio: number) => void;
+  initial: SwingSetting;
+  /** 實際播放的 BPM，用來顯示自動的搖擺率 */
+  tempo: number;
+  onChange: (swing: SwingSetting) => void;
 }
 
-export function SwingControl({ initial, onChange }: SwingControlProps) {
-  const [ratio, setRatio] = useState(initial);
-  const waiting = useRef<{ timer: ReturnType<typeof setTimeout>; apply: () => void } | null>(null);
+/** 至少一位小數，需要時兩位：3.0、2.75。 */
+const ratioLabel = (ratio: number) => `${ratio.toFixed(2).replace(/0$/, '')}：1`;
+
+export function SwingControl({ initial, tempo, onChange }: SwingControlProps) {
+  const [swing, setSwing] = useState(initial);
   const id = useId();
+  const ratio = swing === 'auto' ? autoSwingRatio(tempo) : swing;
 
-  const settle = () => {
-    if (!waiting.current) return;
-    clearTimeout(waiting.current.timer);
-    const { apply } = waiting.current;
-    waiting.current = null;
-    apply();
-  };
-  // 離開畫面時（例如換成直拍的曲風），還沒套用的數值也要記住
-  useEffect(() => settle, []);
-
-  const change = (next: number) => {
-    setRatio(next);
-    if (waiting.current) clearTimeout(waiting.current.timer);
-    waiting.current = { timer: setTimeout(settle, SETTLE_MILLISECONDS), apply: () => onChange(next) };
+  const change = (next: SwingSetting) => {
+    setSwing(next);
+    onChange(next);
   };
 
   return (
@@ -42,7 +33,16 @@ export function SwingControl({ initial, onChange }: SwingControlProps) {
         value={ratio}
         onChange={(event) => change(event.target.valueAsNumber)}
       />
-      <output htmlFor={id}>{ratio.toFixed(1)}：1</output>
+      <output htmlFor={id}>{ratioLabel(ratio)}</output>
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={swing === 'auto'}
+          // 取消自動時由目前的數值開始調，取到滑桿的刻度
+          onChange={(event) => change(event.target.checked ? 'auto' : Math.round(ratio * 10) / 10)}
+        />
+        自動
+      </label>
     </div>
   );
 }

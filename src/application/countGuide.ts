@@ -1,5 +1,6 @@
 import type { Exercise } from '../domain/exercise';
 import type { CountLabel } from '../domain/playback';
+import { effectiveTempo } from '../domain/tempo';
 import { countLabels, type CountSystem } from '../practice/countLabels';
 import type { ExerciseView, ScoreView, Transport } from './ports';
 
@@ -56,7 +57,6 @@ export class CountGuide implements ExerciseView {
 
   #labels(): CountLabel[] {
     if (!this.#exercise || this.#style === 'off') return [];
-    // 和畫面顯示的 BPM 一樣取整數
-    return countLabels(this.#exercise, this.#style, Math.round(this.#exercise.request.tempo * this.#speed));
+    return countLabels(this.#exercise, this.#style, effectiveTempo(this.#exercise.request.tempo, this.#speed));
   }
 }

@@ -1,4 +1,5 @@
 import { AlphaTabApi, type model } from '@coderline/alphatab';
+import type { PlaybackPlan } from '../../domain/playback';
 import type { Tick } from '../../domain/time';
 
 /** 譜上的位置換算成播放的位置。 */
@@ -52,3 +53,9 @@ export function samePlace(tick: Tick, starts: readonly Tick[], before: Timing, a
   const progress = (tick - before(from)) / (before(to) - before(from));
   return Math.round(after(from) + progress * (after(to) - after(from)));
 }
+
+/** 兩個計畫放出來是否一樣；starts 是樂譜中所有音的起點。一樣就不必重新載入，播放不會停頓。 */
+export const isSamePlan = (a: PlaybackPlan, b: PlaybackPlan, starts: readonly Tick[]): boolean =>
+  starts.every((start) => a.toPlaybackTick(start) === b.toPlaybackTick(start)) &&
+  a.clicks.length === b.clicks.length &&
+  a.clicks.every(({ tick, accent }, index) => tick === b.clicks[index]!.tick && accent === b.clicks[index]!.accent);

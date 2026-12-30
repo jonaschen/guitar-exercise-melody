@@ -1,10 +1,11 @@
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import './app.css';
 import { DEFAULT_SETTINGS, type ExerciseStudio } from '../application/exerciseStudio';
 import type { CountGuide } from '../application/countGuide';
 import type { FeelGuide } from '../application/feelGuide';
 import type { Mixer } from '../application/mixer';
 import type { Transport } from '../application/ports';
+import { effectiveTempo } from '../application/practice';
 import { CountInControl } from './CountInControl';
 import { CountStyleControl } from './CountStyleControl';
 import { describeExercise } from './labels';
@@ -31,6 +32,8 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting }: 
     (listener) => studio.onStateChange(listener),
     () => studio.getState(),
   );
+  const [speed, setSpeed] = useState(1);
+  const { tempo } = exercise?.request ?? DEFAULT_SETTINGS;
   return (
     <>
       <main>
@@ -45,10 +48,12 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting }: 
             {problem && <p role="alert">無法產生練習曲：{problem}</p>}
             <PlaybackBar
               transport={transport}
-              tempo={(exercise?.request ?? DEFAULT_SETTINGS).tempo}
+              tempo={tempo}
               onSpeedChange={(ratio) => {
                 transport.setSpeed(ratio);
                 counting.setSpeed(ratio);
+                feel.setSpeed(ratio);
+                setSpeed(ratio);
               }}
             />
             <div className="practice-row">
@@ -56,7 +61,11 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting }: 
               <CountInControl onChange={(enabled) => transport.setCountIn(enabled)} />
               <MetronomeControl onChange={(settings) => feel.setMetronome(settings)} />
               {exercise?.feel === 'swing' && (
-                <SwingControl initial={feel.swingRatio} onChange={(ratio) => feel.setSwingRatio(ratio)} />
+                <SwingControl
+                  initial={feel.swing}
+                  tempo={effectiveTempo(tempo, speed)}
+                  onChange={(swing) => feel.setSwing(swing)}
+                />
               )}
             </div>
             <MixerPanel mixer={mixer} />
