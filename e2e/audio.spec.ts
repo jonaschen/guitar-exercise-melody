@@ -22,9 +22,9 @@ test('網頁停頓 200 毫秒時，仍量得到每一聲與第一聲重音', asy
   const usual = await loudest(page, 2000, () => press(page, '播放'));
   await press(page, '停止');
   for (let round = 0; round < 3; round++) {
-    const peaks = await record(page, 2000, () => playWhileBusy(page, 200));
+    const sounds = await record(page, 2000, () => playWhileBusy(page, 200));
     await press(page, '停止');
-    expect(countSounds(peaks)).toBe(3); // 80 BPM，2 秒內是第 1、2、3 拍
-    expect(Math.max(...peaks) / usual).toBeCloseTo(1, 1);
+    expect(countSounds(sounds)).toBe(3); // 80 BPM，2 秒內是第 1、2、3 拍
+    expect(Math.max(...sounds.map(({ peak }) => peak)) / usual).toBeCloseTo(1, 1);
   }
 });

@@ -68,10 +68,10 @@ test('播放中換數法，聲音不中斷，游標繼續前進', async ({ page 
     return xs;
   });
   // 和弦每兩拍刷一次並持續發聲；重新載入播放資料的話，聲音會斷掉
-  const peaks = await record(page, 2400, () => counting(page).selectOption('Takadimi'));
+  const sounds = await record(page, 2400, () => counting(page).selectOption('Takadimi'));
   const xs = await trace;
   await expect(label(page, 'di')).toHaveCount(1);
-  expect(longestSilence(peaks)).toBeLessThan(50);
+  expect(longestSilence(sounds)).toBeLessThan(50);
   expect(Math.min(...xs)).toBeGreaterThan(start + 40);
   expect(xs.at(-1)!).toBeGreaterThan(xs[0]! + 80);
   await expect(pauseButton(page)).toBeVisible();

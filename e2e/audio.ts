@@ -1,101 +1,95 @@
 import type { Page } from '@playwright/test';
 
+/** 一小段（約 6 毫秒）聲音的最大振幅，與它在音訊時鐘上的時間（秒）。 */
+interface Sound {
+  time: number;
+  peak: number;
+}
+
 declare global {
   interface Window {
-    /** 送往喇叭的聲音，每 5 毫秒一格的最大振幅；漏接的地方是 NaN。 */
-    heard: number[];
-    /** 把還沒讀的聲音記進 heard。 */
-    catchUp: () => void;
+    /** 送往喇叭的聲音，依時間排列，中間沒有遺漏。 */
+    heard: Sound[];
+    speaker?: BaseAudioContext;
   }
 }
 
 /** 低於這個振幅視為沒有聲音。 */
 export const SILENCE = 0.002;
-const BLOCK_MILLISECONDS = 5;
 
 /**
- * 在送往喇叭的地方多接一個分析器，連續記錄實際聽到的聲音。要在開啟網頁之前呼叫。
+ * 在送往喇叭的地方多接一個記錄器，連續記錄實際聽到的聲音。要在開啟網頁之前呼叫。
  *
- * 分析器保留最近約 0.7 秒的取樣，每次依音訊時鐘讀出還沒讀過的部分，
- * 所以網頁忙碌而停頓時，不到 15 毫秒的節拍聲也不會漏掉。
+ * 記錄器在音訊執行緒執行，再用訊息送回來，所以網頁或電腦忙碌時也不會漏掉不到 15 毫秒的節拍聲。
  */
 export const listen = (page: Page) =>
-  page.addInitScript((blockMilliseconds) => {
+  page.addInitScript(() => {
     window.heard = [];
-    window.catchUp = () => {};
+    const recorder = `registerProcessor('recorder', class extends AudioWorkletProcessor {
+      peak = 0;
+      odd = false;
+      process([channels]) {
+        for (const channel of channels) for (const sample of channel) this.peak = Math.max(this.peak, Math.abs(sample));
+        if (this.odd) {
+          this.port.postMessage({ time: currentTime, peak: this.peak });
+          this.peak = 0;
+        }
+        this.odd = !this.odd;
+        return true;
+      }
+    });`;
+    const recorderUrl = URL.createObjectURL(new Blob([recorder], { type: 'text/javascript' }));
+
+    // AlphaTab 載入自己的音訊模組時，一起載入記錄器；它接上喇叭時就能立刻使用
+    const worklets = Worklet.prototype as unknown as { addModule: (...args: unknown[]) => Promise<void> };
+    worklets.addModule = new Proxy(worklets.addModule, {
+      async apply(addModule, worklet: Worklet, args: unknown[]) {
+        await Reflect.apply(addModule, worklet, [recorderUrl]);
+        await Reflect.apply(addModule, worklet, args);
+      },
+    });
     const prototype = AudioNode.prototype as unknown as { connect: (...args: unknown[]) => AudioNode };
     prototype.connect = new Proxy(prototype.connect, {
       apply(connect, node: AudioNode, args: unknown[]) {
         if (args[0] instanceof AudioDestinationNode) {
-          const { context } = node;
-          const analyser = new AnalyserNode(context, { fftSize: 32768 });
-          const samples = new Float32Array(analyser.fftSize);
-          const blockSize = Math.round((context.sampleRate * blockMilliseconds) / 1000);
-          let blocksRead = Math.floor((context.currentTime * context.sampleRate) / blockSize);
-          window.catchUp = () => {
-            const now = Math.round(context.currentTime * context.sampleRate);
-            const blocksPlayed = Math.floor(now / blockSize);
-            analyser.getFloatTimeDomainData(samples); // 最後一個取樣對應 now
-            for (; blocksRead < blocksPlayed; blocksRead++) {
-              const from = samples.length - (now - blocksRead * blockSize);
-              window.heard.push(
-                from < 0 ? NaN : samples.subarray(from, from + blockSize).reduce((peak, x) => Math.max(peak, Math.abs(x)), 0),
-              );
-            }
-          };
-          setInterval(() => window.catchUp(), 50);
-          Reflect.apply(connect, node, [analyser]);
+          window.speaker = node.context;
+          const tap = new AudioWorkletNode(node.context, 'recorder', { numberOfOutputs: 0 });
+          tap.port.onmessage = ({ data }: MessageEvent<Sound>) => window.heard.push(data);
+          Reflect.apply(connect, node, [tap]);
         }
         return Reflect.apply(connect, node, args);
       },
     });
-  }, BLOCK_MILLISECONDS);
+  });
 
 /**
- * 記錄一段時間的聲音，每 5 毫秒一格的最大振幅。
+ * 記錄一段時間的聲音。
  * @param action 開始記錄後要做的事。要量開頭的聲音時，在這裡按播放才不會漏掉
  */
-export async function record(page: Page, milliseconds: number, action?: () => Promise<unknown>): Promise<number[]> {
-  const read = () =>
-    page.evaluate(() => {
-      window.catchUp();
-      return window.heard.length;
-    });
-  const from = await read();
+export async function record(page: Page, milliseconds: number, action?: () => Promise<unknown>): Promise<Sound[]> {
+  const from = await page.evaluate(() => window.speaker?.currentTime ?? 0);
   await action?.();
   await page.waitForTimeout(milliseconds);
-  const to = await read();
-  const peaks = await page.evaluate(([from, to]) => window.heard.slice(from, to), [from, to] as const);
-  // NaN 傳回時仍是 NaN
-  if (peaks.some(Number.isNaN)) throw new Error('網頁停頓太久，有一段聲音沒有量到');
-  return peaks;
+  return page.evaluate((from) => window.heard.filter(({ time }) => time >= from), from);
 }
 
 /** 一段時間內聽到的最大振幅。 */
 export const loudest = async (page: Page, milliseconds = 1600, action?: () => Promise<unknown>) =>
-  Math.max(0, ...(await record(page, milliseconds, action)));
+  Math.max(0, ...(await record(page, milliseconds, action)).map(({ peak }) => peak));
 
 /** 聽到幾聲：安靜至少 60 毫秒後再變大聲，算新的一聲。 */
-export function countSounds(peaks: number[]): number {
-  let count = 0;
-  let quiet = Infinity;
-  for (const peak of peaks) {
-    if (peak <= SILENCE) quiet += BLOCK_MILLISECONDS;
-    else {
-      if (quiet >= 60) count++;
-      quiet = 0;
-    }
-  }
-  return count;
+export function countSounds(sounds: Sound[]): number {
+  const loud = sounds.filter(({ peak }) => peak > SILENCE);
+  return loud.filter(({ time }, index) => index === 0 || time - loud[index - 1]!.time > 0.06).length;
 }
 
 /** 最長連續幾毫秒沒有聲音。 */
-export function longestSilence(peaks: number[]): number {
+export function longestSilence(sounds: Sound[]): number {
   let longest = 0;
-  let current = 0;
-  for (const peak of peaks) {
-    current = peak <= SILENCE ? current + BLOCK_MILLISECONDS : 0;
-    longest = Math.max(longest, current);
+  let quietFrom: number | undefined;
+  for (const { time, peak } of sounds) {
+    if (peak > SILENCE) quietFrom = undefined;
+    else longest = Math.max(longest, time - (quietFrom ??= time));
   }
-  return longest;
+  return longest * 1000;
 }
