@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { skipCountIn } from './controls';
 
 // 樂譜字型（SMuFL）的字元
 const TREBLE_CLEF = '\u{E050}';
@@ -35,6 +36,7 @@ test('顯示旋律的五線譜與六線譜，以及和弦名稱', async ({ page 
 test('播放後游標前進，暫停後停住，再播放會從那一拍繼續', async ({ page }) => {
   await page.goto('/');
   await expect(playButton(page)).toBeEnabled();
+  await skipCountIn(page);
   const start = await cursorX(page);
   await playButton(page).click();
 
@@ -83,6 +85,7 @@ test('音色檔載入失敗時會說明', async ({ page }) => {
 test('停止後回到曲首', async ({ page }) => {
   await page.goto('/');
   await expect(playButton(page)).toBeEnabled();
+  await skipCountIn(page);
   const start = await cursorX(page);
   await playButton(page).click();
   await expectCursorPast(page, start + 100);
@@ -116,6 +119,7 @@ test('空白鍵可播放與暫停，用滑鼠產生新曲之後也一樣', async
 test('播放中調速立即生效，不會中斷', async ({ page }) => {
   await page.goto('/');
   await expect(playButton(page)).toBeEnabled();
+  await skipCountIn(page);
   const speed = page.getByRole('slider', { name: '播放速度' });
   await speed.fill('50');
   const start = await cursorX(page);
@@ -167,6 +171,7 @@ async function playThreeLines(page: Page, height: number) {
   // 離畫面太遠的行還不會畫出來，所以看譜的總高度：一行約 300 px，加上和弦圖約 100 px
   await expect.poll(async () => (await score(page).boundingBox())!.height).toBeGreaterThan(900);
   await page.getByRole('slider', { name: '播放速度' }).fill('120');
+  await skipCountIn(page);
   await playButton(page).click();
   await expect.poll(() => visibleShare(page)).toBeGreaterThan(0.99);
   return lineTop(page);

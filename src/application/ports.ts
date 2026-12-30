@@ -19,6 +19,9 @@ export interface BarRange {
   last: number;
 }
 
+/** 開啟網站時，預備拍是否開啟；畫面與播放器都由這裡取得。 */
+export const COUNT_IN_AT_START = true;
+
 export interface Transport {
   play(): void;
   pause(): void;
@@ -28,6 +31,8 @@ export interface Transport {
   setSpeed(ratio: number): void;
   /** 只循環播放這幾小節，並從範圍的起點開始；null 恢復播放整首。換曲時自動清除。 */
   setLoop(range: BarRange | null): void;
+  /** 開啟時，每次播放前先數至少一小節；循環接回起點時不重數。音量跟著節拍器，但不受靜音影響。 */
+  setCountIn(enabled: boolean): void;
   /** 狀態沒變時回傳同一個物件。 */
   getState(): TransportState;
   onStateChange(listener: () => void): Unsubscribe;

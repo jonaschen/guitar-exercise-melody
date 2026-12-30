@@ -14,6 +14,7 @@ function setUp(initial: TransportState) {
     stop: vi.fn(),
     setSpeed: vi.fn(),
     setLoop: vi.fn(),
+    setCountIn: vi.fn(),
     getState: () => state,
     onStateChange: (listener) => {
       listeners.add(listener);

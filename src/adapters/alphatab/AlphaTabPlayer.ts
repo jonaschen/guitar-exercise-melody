@@ -1,7 +1,14 @@
 import './alphatab.css';
 import { AlphaTabApi, NotationElement, PlayerMode, synth } from '@coderline/alphatab';
 import { DEFAULT_MIX, type Mixer, type Part } from '../../application/mixer';
-import type { BarRange, ScoreView, Transport, TransportState, Unsubscribe } from '../../application/ports';
+import {
+  COUNT_IN_AT_START,
+  type BarRange,
+  type ScoreView,
+  type Transport,
+  type TransportState,
+  type Unsubscribe,
+} from '../../application/ports';
 import type { Exercise } from '../../domain/exercise';
 import { LineScroller } from './LineScroller';
 import { toAlphaTex, TRACK } from './toAlphaTex';
@@ -12,6 +19,7 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer {
   readonly #listeners = new Set<() => void>();
   #loop: BarRange | null = null;
   #mix = DEFAULT_MIX;
+  #hasCountIn = COUNT_IN_AT_START;
   #state: TransportState = { status: 'loading', progress: 0 };
 
   /**
@@ -78,6 +86,11 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer {
       first && last ? { startTick: first.start, endTick: last.start + last.calculateDuration() } : null;
   }
 
+  setCountIn(enabled: boolean): void {
+    this.#hasCountIn = enabled;
+    this.#applyCountIn();
+  }
+
   setMuted(part: Part, muted: boolean): void {
     this.#mix = { ...this.#mix, [part]: { ...this.#mix[part], muted } };
     this.#applyMix(part);
@@ -108,12 +121,18 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer {
     if (part === 'metronome') {
       // 節拍器沒有獨立的靜音開關
       this.#api.metronomeVolume = muted ? 0 : volume;
+      this.#applyCountIn();
       return;
     }
     const track = this.#api.score?.tracks[TRACK[part]];
     if (!track) return;
     this.#api.changeTrackMute([track], muted);
     this.#api.changeTrackVolume([track], volume);
+  }
+
+  /** 音量是 0 時 AlphaTab 會直接跳過預備拍，所以開啟時至少留一點聲音。 */
+  #applyCountIn(): void {
+    this.#api.countInVolume = this.#hasCountIn ? Math.max(this.#mix.metronome.volume, 0.1) : 0;
   }
 
   /** 停止與自然播完都會回到曲首，或循環的起點。 */

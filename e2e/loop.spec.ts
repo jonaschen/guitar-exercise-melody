@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { skipCountIn } from './controls';
 
 const playButton = (page: Page) => page.getByRole('button', { name: '播放' });
 const highlight = (page: Page) => page.locator('.at-selection > *');
@@ -10,6 +11,7 @@ async function open(page: Page) {
   await page.goto('/');
   await expect(playButton(page)).toBeEnabled();
   await page.getByRole('slider', { name: '播放速度' }).fill('120');
+  await skipCountIn(page);
 }
 async function loop(page: Page, from: number, to: number) {
   await page.getByRole('combobox', { name: '循環起點' }).selectOption(String(from));
@@ -126,6 +128,7 @@ test('音色檔載入完成前設定的循環，播放時有效', async ({ page 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await expect(page.getByRole('region', { name: '樂譜' }).getByText('Em', { exact: true }).first()).toBeVisible();
+  await skipCountIn(page);
   await loop(page, 2, 2);
   release();
   await expect(playButton(page)).toBeEnabled();
