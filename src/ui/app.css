@@ -6,8 +6,8 @@
 }
 
 /* 自動捲動時避開固定的播放列（高 60px） */
-html {
-  scroll-padding: 68px 0 8px;
+.score-line {
+  scroll-margin: 68px 0 8px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -95,8 +95,8 @@ h2 {
 
 @media (max-width: 800px) {
   /* 播放列可能折成兩行 */
-  html {
-    scroll-padding-top: 120px;
+  .score-line {
+    scroll-margin-top: 120px;
   }
 
   .workspace {

@@ -13,3 +13,11 @@
   fill: #0b5fff;
   stroke: #0b5fff;
 }
+
+/* 自動捲動用的標記，見 LineScroller */
+.score-line {
+  position: absolute;
+  width: 1px;
+  visibility: hidden;
+  pointer-events: none;
+}

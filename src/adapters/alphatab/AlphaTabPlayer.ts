@@ -25,14 +25,17 @@ export class AlphaTabPlayer implements ScoreView, Transport {
         soundFont: `${assetBaseUrl}soundfont/default.sf3`,
       },
     });
-    this.#scroller = new LineScroller(surface, () => this.#isPlaying());
+    this.#scroller = new LineScroller(surface);
     this.#api.customScrollHandler = this.#scroller;
     this.#api.soundFontLoad.on(({ loaded, total }) => {
       if (total > 0) this.#setState({ status: 'loading', progress: loaded / total });
     });
     this.#api.soundFontLoadFailed.on(() => this.#setState({ status: 'failed' }));
     this.#api.playerReady.on(() => this.#syncPlayback());
-    this.#api.playerStateChanged.on(() => this.#syncPlayback());
+    this.#api.playerStateChanged.on(({ stopped }) => {
+      this.#syncPlayback();
+      if (stopped) this.#showStart();
+    });
   }
 
   show(exercise: Exercise): void {
@@ -71,6 +74,13 @@ export class AlphaTabPlayer implements ScoreView, Transport {
   #syncPlayback(): void {
     if (!this.#api.isReadyForPlayback) return;
     this.#setState({ status: this.#isPlaying() ? 'playing' : 'paused' });
+  }
+
+  /** 停止與自然播完都會回到曲首。 */
+  #showStart(): void {
+    const firstBeat = this.#api.score?.tracks[TRACK.melody]?.staves[0]?.bars[0]?.voices[0]?.beats[0];
+    const bounds = firstBeat && this.#api.boundsLookup?.findBeat(firstBeat);
+    if (bounds) this.#scroller.returnTo(bounds);
   }
 
   #isPlaying(): boolean {

@@ -133,29 +133,88 @@ test('播放中調速立即生效，不會中斷', async ({ page }) => {
   expect(fast).toBeLessThan(slow * 0.75);
 });
 
-test('游標換行時自動捲動，不會被播放列遮住；停止後回到第一行', async ({ page }) => {
+/** 游標所在那一行，在播放列以下、視窗以內的比例；1 是完整可見。 */
+const visibleShare = (page: Page) =>
+  page.evaluate(() => {
+    const line = document.querySelector('.at-cursor-bar')!.getBoundingClientRect();
+    const bar = document.querySelector('.playback-bar')!.getBoundingClientRect();
+    return (Math.min(line.bottom, innerHeight) - Math.max(line.top, bar.bottom)) / line.height;
+  });
+/** 游標所在那一行在整份頁面上的位置，不受捲動影響。 */
+const lineTop = (page: Page) =>
+  page.evaluate(() => document.querySelector('.at-cursor-bar')!.getBoundingClientRect().top + scrollY);
+const scrollTop = (page: Page) => page.evaluate(() => scrollY);
+
+/** 等畫面停止捲動：連續 200 ms 位置不變。 */
+const scrollSettled = (page: Page) =>
+  expect
+    .poll(async () => {
+      const before = await scrollTop(page);
+      await page.waitForTimeout(200);
+      return (await scrollTop(page)) - before;
+    })
+    .toBe(0);
+
+/** 開啟一首排成三行的曲子並以最快速度播放，回傳第一行的位置。 */
+async function playThreeLines(page: Page, height: number) {
+  await page.setViewportSize({ width: 1024, height });
+  await page.goto('/');
+  await expect(playButton(page)).toBeEnabled();
+  await page.getByRole('radio', { name: '8 小節' }).check();
+  await page.getByRole('slider', { name: '速度', exact: true }).fill('90');
+  await page.getByRole('textbox', { name: '曲子編號' }).fill('5');
+  await page.keyboard.press('Enter');
+  await expect(score(page).getByText(TREBLE_CLEF)).toHaveCount(3);
+  await page.getByRole('slider', { name: '播放速度' }).fill('120');
+  await playButton(page).click();
+  await expect.poll(() => visibleShare(page)).toBeGreaterThan(0.99);
+  return lineTop(page);
+}
+
+/** 等游標走到第幾行（由 0 起算）；一行約 300 px 高。 */
+const expectLine = (page: Page, first: number, index: number) =>
+  expect.poll(async () => Math.round(((await lineTop(page)) - first) / 300), { intervals: [100] }).toBe(index);
+
+test('游標換行時自動捲動；暫停與自己捲動時畫面不動；停止後回到第一行', async ({ page }) => {
+  const first = await playThreeLines(page, 560);
+  for (const line of [1, 2]) {
+    await expectLine(page, first, line);
+    await expect.poll(() => visibleShare(page), { intervals: [50] }).toBeGreaterThan(0.99);
+  }
+  await expect(pauseButton(page)).toBeInViewport({ ratio: 1 });
+
+  // 自己捲回上面看，暫停也不會把畫面拉走。先等平滑捲動停下，否則剩下的距離會加在後面
+  await scrollSettled(page);
+  await page.evaluate(() => scrollTo({ top: 200, behavior: 'instant' }));
+  await pauseButton(page).click();
+  await expect(playButton(page)).toBeVisible();
+  await page.waitForTimeout(700); // 若會捲動，這段時間足夠捲完
+  expect(await scrollTop(page)).toBe(200);
+
+  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  await page.getByRole('button', { name: '停止' }).click();
+  await expectLine(page, first, 0);
+  await expect.poll(() => visibleShare(page)).toBeGreaterThan(0.99);
+});
+
+for (const height of [560, 768]) {
+  test(`視窗高 ${height} px，自然播完後回到第一行`, async ({ page }) => {
+    const first = await playThreeLines(page, height);
+    await expectLine(page, first, 2);
+    await expect(playButton(page)).toBeVisible();
+    await expectLine(page, first, 0);
+    await expect.poll(() => visibleShare(page)).toBeGreaterThan(0.99);
+  });
+}
+
+test('用鍵盤移到播放列時，畫面不會捲動', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 560 });
   await page.goto('/');
   await expect(playButton(page)).toBeEnabled();
-  await page.getByRole('slider', { name: '播放速度' }).fill('120');
-  /** 目前這一行在播放列以下、視窗以內的比例。 */
-  const visibleShare = () =>
-    page.evaluate(() => {
-      const line = document.querySelector('.at-cursor-bar')!.getBoundingClientRect();
-      const bar = document.querySelector('.playback-bar')!.getBoundingClientRect();
-      return (Math.min(line.bottom, innerHeight) - Math.max(line.top, bar.bottom)) / line.height;
-    });
-  const documentTop = () =>
-    page.evaluate(() => document.querySelector('.at-cursor-bar')!.getBoundingClientRect().top + scrollY);
-
-  await playButton(page).click();
-  await expect.poll(visibleShare).toBeGreaterThan(0.99);
-  const firstLine = await documentTop();
-  await expect.poll(documentTop, { intervals: [100] }).toBeGreaterThan(firstLine + 100); // 換到第二行
-  await expect.poll(visibleShare, { intervals: [50] }).toBeGreaterThan(0.99);
-  await expect(pauseButton(page)).toBeInViewport({ ratio: 1 });
-
-  await page.getByRole('button', { name: '停止' }).click();
-  await expect.poll(documentTop).toBeCloseTo(firstLine, 0);
-  await expect.poll(visibleShare).toBeGreaterThan(0.99);
+  await page.evaluate(() => scrollTo({ top: 300, behavior: 'instant' }));
+  const before = await scrollTop(page);
+  expect(before).toBeGreaterThan(100);
+  await page.getByRole('button', { name: '停止' }).focus();
+  await page.waitForTimeout(700);
+  expect(await scrollTop(page)).toBe(before);
 });
