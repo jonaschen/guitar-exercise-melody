@@ -1,6 +1,6 @@
 import type { DrumPiece, Feel } from '../domain/exercise';
 import type { ChordQuality } from '../domain/harmony';
-import type { NoteValue } from '../domain/time';
+import type { NoteValue, Tick } from '../domain/time';
 
 export type ScaleDegree = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
@@ -30,6 +30,8 @@ export interface GenreProfile {
   scale: readonly number[];
   /** 只能短暫經過的音，表示法同上：在正拍之間彈一下，下一個音緊接著走到隔壁的半音 */
   passingTones: readonly number[];
+  /** 小節中只能用和弦音的位置，由小節開頭算起；其他位置也能用音階 */
+  chordToneBeats: readonly Tick[];
   rhythms: {
     /** 樂句中間的小節 */
     phrase: readonly RhythmPattern[];

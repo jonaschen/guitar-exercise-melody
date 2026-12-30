@@ -8,7 +8,7 @@ test('選藍調會換成可用的調與 12 小節，產生後看得到和弦並�
   await page.goto('/');
   await expect(page.getByRole('button', { name: '播放' })).toBeEnabled();
   await page.getByRole('radio', { name: '藍調' }).check();
-  await expect(page.getByRole('radio', { name: 'A', exact: true })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'D', exact: true })).toBeChecked();
   await expect(page.getByRole('radio', { name: '12 小節' })).toBeChecked();
   await page.getByRole('radio', { name: 'E', exact: true }).check();
   await expect(summary(page)).toContainText('流行'); // 按下按鈕才換

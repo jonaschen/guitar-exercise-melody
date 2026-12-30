@@ -20,6 +20,7 @@ export const blues: GenreProfile = {
   progressions: [[I, I, I, I, IV, IV, I, I, V, IV, I, V]],
   scale: [0, 3, 5, 7, 10], // 小調五聲
   passingTones: [6], // b5，與上面合起來就是藍調音階；停在這個音上會像彈錯
+  chordToneBeats: [0],
   rhythms: {
     // 一句唱、一句留白，所以休止比流行多
     phrase: [

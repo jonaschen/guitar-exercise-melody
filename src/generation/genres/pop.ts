@@ -23,6 +23,7 @@ export const pop: GenreProfile = {
   ],
   scale: [0, 2, 4, 7, 9], // 大調五聲
   passingTones: [],
+  chordToneBeats: [0],
   rhythms: {
     phrase: [
       [q, q, q, q],
