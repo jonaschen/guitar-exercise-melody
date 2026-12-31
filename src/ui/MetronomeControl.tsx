@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
-import { DEFAULT_FEEL, GAP_BARS, RANDOM_MUTE_RATIOS, type Gap, type MetronomeMode, type MetronomeSettings } from '../application/practice';
-import { METRONOME_LABELS } from './labels';
+import { DEFAULT_FEEL, GAP_BARS, RANDOM_MUTE_RATIOS, SINGLE_BEATS, type Gap, type MetronomeMode, type MetronomeSettings } from '../application/practice';
+import { beatLabel, METRONOME_LABELS } from './labels';
 
 const MODES = Object.keys(METRONOME_LABELS) as MetronomeMode[];
 
@@ -37,6 +37,8 @@ export function MetronomeControl({ onChange }: { onChange: (settings: MetronomeS
     </>
   );
 
+  const hasFirstBeat = settings.mode === 'single' ? settings.singleBeat === 1 : settings.mode !== 'backbeat';
+
   return (
     <div className="metronome">
       <label htmlFor={modeId}>節拍器</label>
@@ -51,11 +53,24 @@ export function MetronomeControl({ onChange }: { onChange: (settings: MetronomeS
           </option>
         ))}
       </select>
+      {settings.mode === 'single' && (
+        <select
+          aria-label="響在第幾拍"
+          value={settings.singleBeat}
+          onChange={(event) => update({ singleBeat: Number(event.target.value) })}
+        >
+          {SINGLE_BEATS.map((beat) => (
+            <option key={beat} value={beat}>
+              {beatLabel(beat)}
+            </option>
+          ))}
+        </select>
+      )}
       <label className="toggle">
         <input
           type="checkbox"
           checked={settings.accentFirstBeat}
-          disabled={settings.mode === 'backbeat'}
+          disabled={!hasFirstBeat}
           onChange={(event) => update({ accentFirstBeat: event.target.checked })}
         />
         第 1 拍重音

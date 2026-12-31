@@ -50,6 +50,26 @@ test('節拍器靜音時，換任何模式都完全無聲', async ({ page }) => 
   await expect(pauseButton(page)).toBeVisible();
 });
 
+test('每小節一下：只在選定的位置響', async ({ page }) => {
+  await onlyMetronome(page);
+  await page.getByRole('slider', { name: '播放速度' }).fill('120'); // 96 BPM，一拍 0.625 秒，一小節 2.5 秒
+  await mode(page).selectOption('每小節一下');
+  /** 按下播放到第一聲的秒數。 */
+  const delayOf = async (place: string) => {
+    await page.getByRole('combobox', { name: '響在第幾拍' }).selectOption(place);
+    await expect(playButton(page)).toBeEnabled();
+    const heard = await record(page, 6000, () => playButton(page).click());
+    await page.getByRole('button', { name: '停止' }).click();
+    const loud = heard.filter(({ peak }) => peak > SILENCE).map(({ time }) => time);
+    const clicks = loud.filter((time, index) => index === 0 || time - loud[index - 1]! > 0.06);
+    expect(clicks.length, place).toBeGreaterThanOrEqual(2);
+    clicks.slice(1).forEach((time, index) => expect(time - clicks[index]!, place).toBeCloseTo(2.5, 1));
+    return clicks[0]! - heard[0]!.time;
+  };
+  const first = await delayOf('第 1 拍');
+  expect(Math.abs((await delayOf('2 &')) - first - 1.5 * 0.625)).toBeLessThan(0.2);
+});
+
 test('播放中切換模式，從原處繼續，不會跳回曲首或重新數拍；快速連換也一樣', async ({ page }) => {
   await page.getByRole('checkbox', { name: '預備拍' }).check();
   const start = await cursorX(page);

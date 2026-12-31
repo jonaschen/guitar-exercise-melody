@@ -8,7 +8,10 @@ export interface ClickStrategy {
   positions(barCount: number): Tick[];
 }
 
-export type MetronomeMode = 'eighths' | 'beats' | 'backbeat';
+export type MetronomeMode = 'eighths' | 'beats' | 'backbeat' | 'single';
+
+/** 「每小節一下」可以放的拍；2.5 是第 2 拍的反拍，也就是「2 &」。 */
+export const SINGLE_BEATS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5] as const;
 
 /** 響幾小節、靜幾小節，不斷重複（Gap Click）。 */
 export interface Gap {
@@ -24,6 +27,8 @@ export const GAP_BARS = [1, 2, 3, 4] as const;
 export interface MetronomeSettings {
   mode: MetronomeMode;
   accentFirstBeat: boolean;
+  /** 模式是「每小節一下」時，響在第幾拍 */
+  singleBeat: number;
   /** null 表示每小節都響 */
   gap: Gap | null;
   /** 每一下不響的機率，0–1；null 表示不隨機靜音 */
@@ -50,10 +55,13 @@ const everyBar = (positionsInBar: readonly Tick[]): ClickStrategy => ({
 
 const beat = (number: number): Tick => (number - 1) * TICKS_PER_QUARTER;
 
-export const METRONOME_MODES: Readonly<Record<MetronomeMode, ClickStrategy>> = {
-  eighths: everyBar([1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5].map(beat)),
-  beats: everyBar([1, 2, 3, 4].map(beat)),
-  backbeat: everyBar([2, 4].map(beat)),
+export const METRONOME_MODES: Readonly<
+  Record<MetronomeMode, (settings: Pick<MetronomeSettings, 'singleBeat'>) => ClickStrategy>
+> = {
+  eighths: () => everyBar([1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5].map(beat)),
+  beats: () => everyBar([1, 2, 3, 4].map(beat)),
+  backbeat: () => everyBar([2, 4].map(beat)),
+  single: ({ singleBeat }) => everyBar([beat(singleBeat)]),
 };
 
 /** 隨機靜音的循環至少展開這麼多輪、這麼多小節，聽到重複之前才夠久。 */
@@ -93,7 +101,7 @@ export function planMetronome(
   // 循環時由循環的起點算起，才不會整輪都沒有聲音
   const isSilent = bars.map((bar) => gap !== null && isInGap(gap, bar, loop?.first ?? 1));
   const random = seededRandom(seed);
-  const clicks = METRONOME_MODES[mode]
+  const clicks = METRONOME_MODES[mode](settings)
     .positions(bars.length)
     .filter((tick) => !isSilent[Math.floor(tick / BAR_TICKS)])
     .filter(() => randomMute === null || random() >= randomMute)

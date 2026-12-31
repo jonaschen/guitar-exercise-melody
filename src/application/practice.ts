@@ -5,7 +5,7 @@ import { effectiveTempo } from '../domain/tempo';
 import { autoSwingRatio, swingTick } from '../practice/swing';
 
 export { effectiveTempo } from '../domain/tempo';
-export { GAP_BARS, RANDOM_MUTE_RATIOS } from '../practice/metronome';
+export { GAP_BARS, RANDOM_MUTE_RATIOS, SINGLE_BEATS } from '../practice/metronome';
 export type { Gap, MetronomeMode, MetronomeSettings } from '../practice/metronome';
 export { autoSwingRatio, SWING_RATIO } from '../practice/swing';
 
@@ -32,7 +32,7 @@ export interface FeelSettings {
 }
 
 export const DEFAULT_FEEL: FeelSettings = {
-  metronome: { mode: 'beats', accentFirstBeat: true, gap: null, randomMute: null },
+  metronome: { mode: 'beats', accentFirstBeat: true, singleBeat: 1, gap: null, randomMute: null },
   swing: 'auto',
   speed: 1,
 };
