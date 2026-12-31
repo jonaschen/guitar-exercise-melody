@@ -1,18 +1,23 @@
 import type { RhythmPattern, RhythmSet } from './genreProfile';
+import type { BarPlan } from './phraseForm';
 import { pick, type Random } from './random';
 
-const PHRASE_BARS = 4;
+/** 問句的句尾至少幾個音，才聽得出是一句話 */
+const QUESTION_NOTES = 3;
 
-/**
- * 每 4 小節為一句，節奏是 A B A 加上收尾。重複 A 讓旋律有記憶點。
- * 8 小節時兩句的 A、B 相同，只有收尾各自選。
- */
-export function generateRhythm(barCount: number, { phrase, ending }: RhythmSet, random: Random): RhythmPattern[] {
-  const a = pick(phrase, random);
-  const b = pick(phrase.filter((pattern) => pattern !== a), random);
-  return Array.from({ length: barCount }, (_, bar) => {
-    const place = bar % PHRASE_BARS;
-    if (place === PHRASE_BARS - 1) return pick(ending, random);
-    return place === 1 ? b : a;
+/** 依樂句安排選節奏：相同代號用同一個節奏，樂句中間的不同代號用不同的節奏。 */
+export function generateRhythm(form: readonly BarPlan[], { phrase, ending }: RhythmSet, random: Random): RhythmPattern[] {
+  const chosen = new Map<string, RhythmPattern>();
+  const questions = ending.filter((pattern) => pattern.filter(({ rest }) => !rest).length >= QUESTION_NOTES);
+  return form.map((plan) => {
+    const used = [...chosen.values()];
+    const candidates = !plan.ending
+      ? phrase.filter((pattern) => !used.includes(pattern))
+      : plan.ending === 'question'
+        ? questions
+        : ending;
+    const pattern = chosen.get(plan.rhythm) ?? pick(candidates, random);
+    chosen.set(plan.rhythm, pattern);
+    return pattern;
   });
 }

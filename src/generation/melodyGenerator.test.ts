@@ -22,6 +22,7 @@ describe('generateMelody：只用和弦音的位置', () => {
           chordToneBeats: [0, 1920],
           chords: [{ root: 'C', quality: 'major7' }, { root: 'C', quality: 'major7' }],
           rhythm: [[q, q, q, q], [q, q, q, q]],
+          form: [{ rhythm: 'a' }, { rhythm: 'b' }],
           frets: POSITION_FRETS.open,
           maxLeap: 7,
         },
@@ -49,6 +50,7 @@ describe('generateMelody：經過音', () => {
           chordToneBeats: [0],
           chords: [E7, E7],
           rhythm: [[e, e, qr, e, e, q], [q, q, q, q]], // 第二小節讓最後一個音離開測試範圍
+          form: [{ rhythm: 'a' }, { rhythm: 'b' }],
           frets: POSITION_FRETS.open,
           maxLeap: 7,
         },
