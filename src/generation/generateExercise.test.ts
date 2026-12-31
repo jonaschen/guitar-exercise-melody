@@ -335,10 +335,10 @@ describe('generateExercise：流行、初階', () => {
     });
     expect(bars).toMatchInlineSnapshot(`
       [
-        "G: 2弦3/8 1弦0/8 2弦3/4 2弦0/8 2弦3/8 3弦2/4",
-        "C: 2弦1/8 3弦2/8 2弦0/4 2弦3/4 2弦1/4",
-        "D: 3弦2/8 2弦0/8 3弦2/4 2弦3/8 3弦0/8 2弦0/4",
-        "G: 3弦0/4 4弦2/4 3弦0/2",
+        "G: 2弦0/4 2弦3/4 2弦0/4 3弦2/4",
+        "D: 3弦2/8 2弦0/8 3弦0/4 3弦2/2",
+        "Em: 1弦0/4 1弦3/4 1弦0/4 2弦3/4",
+        "C: 2弦1/4 2弦0/4 3弦0/2",
       ]
     `);
   });
@@ -346,7 +346,7 @@ describe('generateExercise：流行、初階', () => {
   it('保留原本的設定與產生器版本', () => {
     const exercise = generate({ seed: 12 });
     expect(exercise.request).toEqual({ ...REQUEST, seed: 12 });
-    expect(exercise.generatorVersion).toBe('3');
+    expect(exercise.generatorVersion).toBe('4');
   });
 });
 

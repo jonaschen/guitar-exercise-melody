@@ -22,7 +22,7 @@ test('字幕與休止符的括號都看得到，可換數法與關閉', async ({
   await page.keyboard.press('Enter');
   await expect(label(page, '(4)')).toHaveCount(2);
   await expect(label(page, '(4)').first()).toBeInViewport({ ratio: 1 });
-  await expect(label(page, '&')).toHaveCount(5);
+  await expect(label(page, '&')).toHaveCount(6);
 
   // 相鄰的字幕不重疊，讀得出來
   const boxes = await page.locator('.at-surface text').evaluateAll((all) =>
@@ -36,7 +36,7 @@ test('字幕與休止符的括號都看得到，可換數法與關閉', async ({
 
   await counting(page).selectOption('Takadimi');
   await expect(label(page, '(Ta)')).toHaveCount(2);
-  await expect(label(page, 'di')).toHaveCount(5);
+  await expect(label(page, 'di')).toHaveCount(6);
   await expect(label(page, '&')).toHaveCount(0);
 
   await counting(page).selectOption('關閉');

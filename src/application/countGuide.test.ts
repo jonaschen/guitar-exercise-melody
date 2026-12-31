@@ -41,7 +41,7 @@ describe('CountGuide', () => {
 
   it('一開始用傳統數法，和曲子一起顯示', () => {
     guide.show(exerciseAt(80));
-    expect(texts(view.show.mock.lastCall![1])!.slice(0, 8)).toEqual(['1', '2', '3', '4', '1', '3', '&', '4']);
+    expect(texts(view.show.mock.lastCall![1])!.slice(0, 8)).toEqual(['1', '2', '3', '4', '1', '2', '&', '3']);
     expect(view.setLabels).not.toHaveBeenCalled();
   });
 

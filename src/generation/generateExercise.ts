@@ -18,11 +18,12 @@ import { LEVELS, type LevelLimits } from './levels';
 import { generateMelody } from './melodyGenerator';
 import { MELODY_GOALS } from './melodyGoals';
 import type { ChordShape } from './openChords';
+import { PHRASE_FORMS } from './phraseForm';
 import { seededRandom, type Random } from './random';
 import { generateRhythm } from './rhythmGenerator';
 
 /** 產生規則改變、同一個 seed 會得到不同曲子時遞增。 */
-const GENERATOR_VERSION = '3';
+const GENERATOR_VERSION = '4';
 const MAX_ATTEMPTS = 20;
 
 export type GenerationResult = { ok: true; exercise: Exercise } | { ok: false; reason: string };
@@ -80,11 +81,12 @@ function compose(
   const frets = POSITION_FRETS[request.position];
   const harmony = generateHarmony({ key, barCount, ...harmonyFor(genre, request) }, random);
   const { rhythmsFrom, moveWeight, articulate } = MELODY_GOALS[request.melodyGoal];
-  const rhythm = generateRhythm(barCount, rhythmsFrom(genre.rhythms[request.level]), random);
+  const form = PHRASE_FORMS[barCount]!;
+  const rhythm = generateRhythm(form, rhythmsFrom(genre.rhythms[request.level]), random);
   const chords = harmony.map(({ chord }) => chord);
   const { scale, passingTones, chordToneBeats } = genre;
   const melody = generateMelody(
-    { key, scale, passingTones, chordToneBeats, chords, rhythm, frets, maxLeap, moveWeight },
+    { key, scale, passingTones, chordToneBeats, chords, rhythm, form, frets, maxLeap, moveWeight },
     random,
   );
   if (!melody) return null;
@@ -95,12 +97,20 @@ function compose(
   if (!positions) return null;
 
   const upcoming = positions.values();
+  // 完全相同的重複，奏法也相同
+  const articulated = new Map<string, MelodyEvent[]>();
+  const play = (notes: MelodyEvent[]) => {
+    const id = JSON.stringify(notes);
+    const played = articulated.get(id) ?? articulate(notes, random);
+    articulated.set(id, played);
+    return played;
+  };
   return {
     request,
     generatorVersion: GENERATOR_VERSION,
     feel: genre.feel,
     bars: harmony.map((shape, bar) => ({
-      melody: articulate(toMelody(rhythm[bar]!, melody[bar]!, upcoming), random),
+      melody: play(toMelody(rhythm[bar]!, melody[bar]!, upcoming)),
       ...accompany(shape, genre),
     })),
   };

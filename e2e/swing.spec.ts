@@ -23,7 +23,7 @@ async function openBlues(page: Page) {
   await expect(playButton(page)).toBeEnabled();
   await page.getByRole('radio', { name: '藍調' }).check();
   await page.getByRole('radio', { name: 'E', exact: true }).check();
-  await recall(page, '3'); // 前三小節有五個反拍的音
+  await recall(page, '1'); // 前三小節有五個反拍的音
   await skipCountIn(page);
   for (const part of ['旋律', '和弦', '鼓']) await page.getByRole('checkbox', { name: part, exact: true }).uncheck();
   await page.getByRole('checkbox', { name: '節拍器', exact: true }).check();
@@ -102,7 +102,7 @@ test('手動設為 3.5 時，反拍的聲音往後移，游標也一起到', asy
   await page.waitForTimeout(800); // 套用並重新繪譜
   // 換曲後，新的曲子一載入就用目前的搖擺率
   await recall(page, '4');
-  await recall(page, '3');
+  await recall(page, '1');
   const recording = follow(page, 8500);
   await playButton(page).click();
   const result = await recording;
