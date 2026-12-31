@@ -1,7 +1,7 @@
 import type { Part } from '../application/mixer';
 import type { CountStyle } from '../application/countGuide';
 import type { MetronomeMode } from '../application/practice';
-import { optionsFor } from '../application/exerciseStudio';
+import { optionsFor, type ExerciseSettings } from '../application/exerciseStudio';
 import type { ChordColor, ChordVoicing, ExerciseRequest, GenreId, LevelId, MelodyGoal, PositionId } from '../domain/exercise';
 
 export const GENRE_LABELS: Record<GenreId, string> = { pop: '流行', blues: '藍調', jazz: '爵士' };
@@ -38,6 +38,22 @@ export const COUNT_STYLE_LABELS: Record<CountStyle, string> = {
 const keyLabel = (genre: GenreId, key: string) => (genre === 'blues' ? `${key} 調` : `${key} 大調`);
 export const barCountLabel = (barCount: number) => `${barCount} 小節`;
 export const tempoLabel = (tempo: number) => `${tempo} BPM`;
+
+/** 面板上每項設定的名稱，以及目前的值怎麼寫。 */
+export const SETTING_LABELS: Record<
+  keyof ExerciseSettings,
+  { name: string; valueOf: (settings: ExerciseSettings) => string }
+> = {
+  genre: { name: '曲風', valueOf: ({ genre }) => GENRE_LABELS[genre] },
+  level: { name: '程度', valueOf: ({ level }) => LEVEL_LABELS[level] },
+  chordVoicing: { name: '和弦按法', valueOf: ({ chordVoicing }) => CHORD_VOICING_LABELS[chordVoicing] },
+  chordColor: { name: '和弦色彩', valueOf: ({ chordColor }) => CHORD_COLOR_LABELS[chordColor] },
+  position: { name: '把位', valueOf: ({ position }) => POSITION_LABELS[position] },
+  melodyGoal: { name: '旋律目標', valueOf: ({ melodyGoal }) => MELODY_GOAL_LABELS[melodyGoal] },
+  key: { name: '調', valueOf: ({ key }) => key },
+  tempo: { name: '速度', valueOf: ({ tempo }) => tempoLabel(tempo) },
+  barCount: { name: '長度', valueOf: ({ barCount }) => barCountLabel(barCount) },
+};
 
 /**
  * 目前這首曲子的設定，例如「流行・初階・G 大調・80 BPM・4 小節・編號 77」。

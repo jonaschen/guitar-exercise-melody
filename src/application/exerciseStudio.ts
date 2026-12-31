@@ -3,7 +3,7 @@ import { generateExercise } from '../generation/generateExercise';
 import { chosen, optionsFor } from '../generation/options';
 import type { ExerciseView, Unsubscribe } from './ports';
 
-export { optionsFor } from '../generation/options';
+export { optionsFor, type Locked } from '../generation/options';
 
 /** 使用者可以選的設定。 */
 export type ExerciseSettings = Pick<
@@ -40,6 +40,15 @@ export function withinOptions(settings: ExerciseSettings): ExerciseSettings {
     barCount: chosen(barCounts, settings.barCount),
   };
 }
+
+/** 面板上由上到下的順序。 */
+const SETTING_ORDER = [
+  'genre', 'level', 'chordVoicing', 'chordColor', 'position', 'melodyGoal', 'key', 'tempo', 'barCount',
+] as const satisfies readonly (keyof ExerciseSettings)[];
+
+/** 哪些設定不同，依面板的順序。 */
+export const settingsChanged = (before: ExerciseSettings, after: ExerciseSettings): (keyof ExerciseSettings)[] =>
+  SETTING_ORDER.filter((name) => before[name] !== after[name]);
 
 /** 預設曲固定用這個 seed，每次開啟網站都是同一首。 */
 export const DEFAULT_SEED = 77;

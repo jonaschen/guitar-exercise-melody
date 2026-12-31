@@ -59,12 +59,78 @@ describe('SettingsPanel', () => {
     expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, tempo: 90 });
   });
 
-  it('和弦按法、色彩、把位與旋律目標只列出可選的；調跟著改變', () => {
+  it('初階：封閉和弦、第 5 與第 7 把位、圓滑音停用，說明「中階開始提供」；其餘可選', () => {
+    setUp();
+    const listed = (name: string) =>
+      [...screen.getByRole<HTMLSelectElement>('combobox', { name }).options].map(({ text, disabled }) => [text, disabled]);
+    expect(listed('和弦按法')).toEqual([['開放', false], ['封閉（中階開始提供）', true]]);
+    expect(listed('把位')).toEqual([
+      ['開放', false],
+      ['第 5 把位（中階開始提供）', true],
+      ['第 7 把位（中階開始提供）', true],
+    ]);
+    expect(listed('旋律目標')).toEqual([['無', false], ['交替撥弦', false], ['圓滑音（中階開始提供）', true]]);
+    expect(listed('和弦色彩')).toEqual([['三和弦', false], ['七和弦', false]]);
+
+    fireEvent.click(screen.getByRole('radio', { name: '中階' }));
+    expect(listed('把位')).toEqual([['開放', false], ['第 5 把位', false], ['第 7 把位', false]]);
+  });
+
+  describe('設定被自動改掉時的提示', () => {
+    const notice = () => screen.getByRole('status', { name: '自動更改的設定' });
+    const changes = () => within(notice()).queryAllByRole('listitem').map(({ textContent }) => textContent);
+    const choose = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+
+    it('從中階切回初階，列出改了哪些；產生的曲子用改過的設定', () => {
+      const { onGenerate, submit } = setUp();
+      expect(notice().textContent).toBe('');
+      fireEvent.click(screen.getByRole('radio', { name: '中階' }));
+      choose('和弦按法', 'barre');
+      choose('把位', 'fret5');
+      choose('旋律目標', 'legato');
+      fireEvent.click(screen.getByRole('radio', { name: 'C' }));
+      fireEvent.change(screen.getByRole('slider', { name: '速度' }), { target: { value: '120' } });
+      expect(changes()).toEqual([]); // 自己改的不提示
+
+      fireEvent.click(screen.getByRole('radio', { name: '初階' }));
+      expect(changes()).toEqual([
+        '和弦按法：封閉 → 開放',
+        '把位：第 5 把位 → 開放',
+        '旋律目標：圓滑音 → 無',
+        '調：C → G',
+        '速度：120 BPM → 90 BPM',
+      ]);
+      submit();
+      expect(onGenerate).toHaveBeenCalledExactlyOnceWith({ ...DEFAULT_SETTINGS, tempo: 90 });
+    });
+
+    it('只列出真的改掉的；沒有東西要改時不提示', () => {
+      setUp();
+      fireEvent.click(screen.getByRole('radio', { name: '中階' }));
+      choose('把位', 'fret7');
+      fireEvent.click(screen.getByRole('radio', { name: '初階' }));
+      expect(changes()).toEqual(['把位：第 7 把位 → 開放']);
+      fireEvent.click(screen.getByRole('radio', { name: '中階' }));
+      expect(notice().textContent).toBe('');
+      fireEvent.click(screen.getByRole('radio', { name: '初階' }));
+      expect(notice().textContent).toBe('');
+    });
+
+    it('換曲風時也適用；產生後提示消失', () => {
+      const { submit } = setUp();
+      fireEvent.click(screen.getByRole('radio', { name: '藍調' }));
+      expect(changes()).toEqual(['和弦色彩：三和弦 → 七和弦', '調：G → D', '長度：4 小節 → 12 小節']);
+      submit();
+      expect(notice().textContent).toBe('');
+    });
+  });
+
+  it('和弦按法、色彩、把位與旋律目標可以選；調跟著改變', () => {
     const { onGenerate, submit } = setUp();
     const select = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name });
     const listed = (name: string) => [...select(name).options].map(({ text }) => text);
-    expect([listed('和弦按法'), listed('和弦色彩'), listed('把位')]).toEqual([['開放'], ['三和弦', '七和弦'], ['開放']]);
-    expect(listed('旋律目標')).toEqual(['無', '交替撥弦']);
+    expect(listed('和弦色彩')).toEqual(['三和弦', '七和弦']);
     fireEvent.click(screen.getByRole('radio', { name: '中階' }));
     expect(listed('和弦按法')).toEqual(['開放', '封閉']);
     expect(listed('把位')).toEqual(['開放', '第 5 把位', '第 7 把位']);

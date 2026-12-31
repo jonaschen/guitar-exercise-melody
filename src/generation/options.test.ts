@@ -33,29 +33,55 @@ describe('optionsFor', () => {
         chordVoicings: ['open', 'barre'],
         positions: ['open', 'fret5', 'fret7'],
         melodyGoals: ['none', 'alternatePicking', 'legato'],
+        locked: { chordVoicings: [], positions: [], melodyGoals: [] },
       });
       expect(beginner.melodyGoals).toEqual(['none', 'alternatePicking']);
       expect(beginner.positions).toEqual(['open']);
     }
   });
 
-  it.each(options.genres.flatMap((genre) => levels.map((level) => [genre, level] as const)))('%s、%s：列出的每一種組合都能產生，速度包含頭尾', (genre, level) => {
-    const { chordVoicings, chordColors, positions, melodyGoals, ...options } = optionsFor(genre, level);
-    const chords = chordVoicings.flatMap((chordVoicing) => chordColors.map((chordColor) => ({ chordVoicing, chordColor })));
-    const harmonies = chords.flatMap((chord) => optionsFor(genre, level, chord).keys.map((key) => ({ ...chord, key })));
-    for (const harmony of harmonies) {
-      for (const barCount of options.barCounts) {
-        for (const tempo of [options.tempo.min, options.tempo.max]) {
-          for (const position of positions) {
-            for (const melodyGoal of melodyGoals) {
-              const others = { tempo, barCount, position, melodyGoal, seed: 1 };
-              expect(generateExercise({ genre, level, ...harmony, ...others }).ok).toBe(true);
+  it('初階不能選的項目，說明由哪個程度開始提供；中階全部可選', () => {
+    const from = 'intermediate';
+    for (const genre of options.genres) {
+      expect(optionsFor(genre, 'beginner').locked).toEqual({
+        chordVoicings: [{ option: 'barre', from }],
+        positions: [{ option: 'fret5', from }, { option: 'fret7', from }],
+        melodyGoals: [{ option: 'legato', from }],
+      });
+      expect(optionsFor(genre, 'intermediate').locked).toEqual({ chordVoicings: [], positions: [], melodyGoals: [] });
+    }
+  });
+
+  it.each(options.genres.flatMap((genre) => levels.map((level) => [genre, level] as const)))(
+    '%s、%s：可選的每一種組合，20 個 seed 都能產生',
+    (genre, level) => {
+      const { chordVoicings, chordColors, positions, melodyGoals, barCounts, tempo } = optionsFor(genre, level);
+      const failed: unknown[] = [];
+      let tried = 0;
+      for (const chordVoicing of chordVoicings) {
+        for (const chordColor of chordColors) {
+          for (const key of optionsFor(genre, level, { chordVoicing, chordColor }).keys) {
+            for (const position of positions) {
+              for (const melodyGoal of melodyGoals) {
+                for (const barCount of barCounts) {
+                  for (let seed = 0; seed < 20; seed++) {
+                    const goals = { chordVoicing, chordColor, position, melodyGoal };
+                    // 速度不影響選音，輪流用最慢與最快的
+                    const request = { genre, level, ...goals, key, barCount, tempo: seed % 2 ? tempo.max : tempo.min, seed };
+                    tried++;
+                    if (!generateExercise(request).ok) failed.push(request);
+                  }
+                }
+              }
             }
           }
         }
       }
-    }
-  });
+      expect(failed).toEqual([]);
+      expect(tried).toBeGreaterThanOrEqual(20 * chordVoicings.length * positions.length * melodyGoals.length * 3);
+    },
+    30_000,
+  );
 
   it('和弦按法：初階只有開放，中階加上封閉；和弦色彩：流行兩種，藍調與爵士固定七和弦', () => {
     expect(options.chordVoicings).toEqual(['open']);
