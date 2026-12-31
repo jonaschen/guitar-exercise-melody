@@ -46,9 +46,8 @@ const TASTE = {
   peakRise: 4,
   /** 移高重複時升高幾個半音 */
   raise: 3,
-  /** 重複的樂句可以偏離幾個半音：和弦不同時要配合和弦，相同時幾乎不改 */
+  /** 和弦不同時，重複的樂句可以偏離幾個半音來配合和弦 */
   echoLooseness: 1.2,
-  sameChordLooseness: 0.15,
 } as const;
 
 /** 一小節最多重選幾次；選不出來就整首重來 */
@@ -78,7 +77,7 @@ export function generateMelody(options: MelodyOptions, random: Random): (MidiPit
       echo: source && {
         source,
         isRaised: plan.isRaised ?? false,
-        looseness: chords[bar] === chords[plan.echoes!] ? TASTE.sameChordLooseness : TASTE.echoLooseness,
+        isExact: !plan.isRaised && chords[bar] === chords[plan.echoes!],
       },
     };
     let pitches: (MidiPitch | null)[] | null = null;
@@ -101,8 +100,8 @@ interface Place {
   leadsTo: MidiPitch | undefined;
   range: readonly MidiPitch[];
   center: number;
-  /** 要重複的旋律；looseness 是可以偏離幾個半音 */
-  echo: { source: readonly MidiPitch[]; isRaised: boolean; looseness: number } | null;
+  /** 要重複的旋律；和弦也相同時，一個音都不改 */
+  echo: { source: readonly MidiPitch[]; isRaised: boolean; isExact: boolean } | null;
 }
 
 function melodyBar(
@@ -179,14 +178,15 @@ function resemblance(
   pitch: MidiPitch,
   position: number,
   previous: MidiPitch | undefined,
-  { source, isRaised, looseness }: NonNullable<Place['echo']>,
+  { source, isRaised, isExact }: NonNullable<Place['echo']>,
 ): number {
   const original = source[position]!;
+  if (isExact) return pitch === original ? 1 : 0;
   const isFirst = position === 0;
   const originalStep = isFirst ? 0 : original - source[position - 1]!;
   if (!isFirst && Math.sign(pitch - previous!) !== Math.sign(originalStep)) return 0;
   const wanted = !isRaised ? original : isFirst ? original + TASTE.raise : previous! + originalStep;
-  return Math.exp(-(((pitch - wanted) / looseness) ** 2) / 2);
+  return Math.exp(-(((pitch - wanted) / TASTE.echoLooseness) ** 2) / 2);
 }
 
 /** 句尾可以停的音。問句不停在主音，聽起來還沒說完；全曲最後停在主音，和弦不含主音時停在和弦音。 */

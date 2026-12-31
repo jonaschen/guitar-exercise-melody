@@ -23,8 +23,9 @@ import { seededRandom, type Random } from './random';
 import { generateRhythm } from './rhythmGenerator';
 
 /** 產生規則改變、同一個 seed 會得到不同曲子時遞增。 */
-const GENERATOR_VERSION = '4';
-const MAX_ATTEMPTS = 20;
+const GENERATOR_VERSION = '5';
+/** 長的曲子條件多，一次成功的機會約三分之一；每次不到 1 毫秒，所以多試幾次 */
+const MAX_ATTEMPTS = 100;
 
 export type GenerationResult = { ok: true; exercise: Exercise } | { ok: false; reason: string };
 
@@ -79,9 +80,9 @@ function compose(
 ): Exercise | null {
   const { key, barCount } = request;
   const frets = POSITION_FRETS[request.position];
-  const harmony = generateHarmony({ key, barCount, ...harmonyFor(genre, request) }, random);
-  const { rhythmsFrom, moveWeight, articulate } = MELODY_GOALS[request.melodyGoal];
   const form = PHRASE_FORMS[barCount]!;
+  const harmony = generateHarmony({ key, form, ...harmonyFor(genre, request) }, random);
+  const { rhythmsFrom, moveWeight, articulate } = MELODY_GOALS[request.melodyGoal];
   const rhythm = generateRhythm(form, rhythmsFrom(genre.rhythms[request.level]), random);
   const chords = harmony.map(({ chord }) => chord);
   const { scale, passingTones, chordToneBeats } = genre;

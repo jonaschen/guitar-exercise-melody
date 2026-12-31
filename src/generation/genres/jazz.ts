@@ -8,8 +8,9 @@ const I: DegreeChord = { degree: 1, quality: 'major7' };
 
 export const jazz: GenreProfile = {
   feel: 'swing',
-  barCounts: [4, 8],
+  barCounts: [4, 8, 16],
   progressions: [[ii, V, I, I]],
+  bridge: [ii, ii, V, V], // 每個和弦拉長成兩小節
   chordColors: ['seventh'],
   scale: [0, 2, 4, 5, 7, 9, 11], // 大調音階
   passingTones: [],

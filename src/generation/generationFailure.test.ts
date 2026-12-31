@@ -6,7 +6,7 @@ import { generateMelody } from './melodyGenerator';
 vi.mock('./melodyGenerator', () => ({ generateMelody: vi.fn(() => null) }));
 
 describe('把位內找不到旋律', () => {
-  it('試 20 次後放棄，說明是哪個範圍', () => {
+  it('試 100 次後放棄，說明是哪個範圍', () => {
     const result = generateExercise({
       genre: 'pop',
       level: 'intermediate',
@@ -20,6 +20,6 @@ describe('把位內找不到旋律', () => {
       seed: 1,
     });
     expect(result).toEqual({ ok: false, reason: expect.stringContaining('第 5–8 格') as string });
-    expect(generateMelody).toHaveBeenCalledTimes(20);
+    expect(generateMelody).toHaveBeenCalledTimes(100);
   });
 });

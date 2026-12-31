@@ -10,11 +10,14 @@ export interface BarPlan {
   ending?: 'question' | 'answer';
   /** 整首的最高點在這一小節 */
   isPeak?: boolean;
+  /** AABA 的 B 段，和弦與主題不同 */
+  isBridge?: boolean;
 }
 
 const motif: BarPlan = { rhythm: 'a' };
 const question: BarPlan = { rhythm: 'b', ending: 'question' };
 const answer = (rhythm: string): BarPlan => ({ rhythm, ending: 'answer' });
+const inBridge = (plan: BarPlan): BarPlan => ({ ...plan, isBridge: true });
 const echo = (source: number, plan: BarPlan): BarPlan => ({ ...plan, echoes: source });
 
 /**
@@ -31,5 +34,13 @@ export const PHRASE_FORMS: Readonly<Record<number, readonly BarPlan[]>> = {
     motif, question, echo(0, motif), answer('c'),
     echo(0, motif), echo(1, question), echo(2, motif), echo(3, answer('c')),
     { rhythm: 'd', isPeak: true }, echo(8, { rhythm: 'd' }), echo(0, motif), answer('e'),
+  ],
+  // A A B A：主題唱兩次，換一段，再回到主題
+  16: [
+    motif, question, echo(0, motif), answer('c'),
+    echo(0, motif), echo(1, question), echo(2, motif), echo(3, answer('c')),
+    inBridge({ rhythm: 'd' }), inBridge({ rhythm: 'e', ending: 'question' }),
+    inBridge({ ...echo(8, { rhythm: 'd' }), isRaised: true, isPeak: true }), inBridge({ rhythm: 'e', ending: 'question' }),
+    echo(0, motif), echo(1, question), echo(2, motif), answer('f'),
   ],
 };
