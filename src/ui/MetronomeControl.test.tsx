@@ -24,9 +24,9 @@ describe('MetronomeControl', () => {
   it('改變模式與重音立即生效', () => {
     const { onChange } = setUp();
     fireEvent.change(mode(), { target: { value: 'eighths' } });
-    expect(onChange).toHaveBeenLastCalledWith({ mode: 'eighths', accentFirstBeat: true });
+    expect(onChange).toHaveBeenLastCalledWith({ mode: 'eighths', accentFirstBeat: true, gap: null });
     fireEvent.click(accent());
-    expect(onChange).toHaveBeenLastCalledWith({ mode: 'eighths', accentFirstBeat: false });
+    expect(onChange).toHaveBeenLastCalledWith({ mode: 'eighths', accentFirstBeat: false, gap: null });
   });
 
   it('只響 2、4 時沒有第 1 拍，所以不能選重音；換回其他模式後保留原本的選擇', () => {
@@ -36,5 +36,47 @@ describe('MetronomeControl', () => {
     fireEvent.change(mode(), { target: { value: 'beats' } });
     expect(accent().disabled).toBe(false);
     expect(accent().checked).toBe(true);
+  });
+
+  describe('間隙靜音', () => {
+    const toggle = () => screen.getByRole<HTMLInputElement>('checkbox', { name: '間隙靜音' });
+    const bars = (name: '響' | '靜') => screen.getByRole<HTMLSelectElement>('combobox', { name: `${name}的小節數` });
+    const music = () => screen.getByRole<HTMLInputElement>('checkbox', { name: '音樂也靜音' });
+    const lastGap = (onChange: ReturnType<typeof setUp>['onChange']): unknown =>
+      (onChange.mock.lastCall as [{ gap: unknown }])[0].gap;
+
+    it('預設關閉，不顯示細項；開啟後是響 2 靜 2，音樂也靜音', () => {
+      const { onChange } = setUp();
+      expect(toggle().checked).toBe(false);
+      expect(screen.queryByRole('group', { name: '間隙靜音的設定' })).toBeNull();
+      fireEvent.click(toggle());
+      expect(onChange).toHaveBeenLastCalledWith({
+        mode: 'beats', accentFirstBeat: true, gap: { on: 2, off: 2, mutesMusic: true },
+      });
+    });
+
+    it('響與靜可各選 1–4 小節，也可以讓音樂繼續播放', () => {
+      const { onChange } = setUp();
+      fireEvent.click(toggle());
+      for (const name of ['響', '靜'] as const) {
+        expect([...bars(name).options].map(({ text }) => text)).toEqual(['1', '2', '3', '4']);
+      }
+      fireEvent.change(bars('響'), { target: { value: '1' } });
+      fireEvent.change(bars('靜'), { target: { value: '3' } });
+      fireEvent.click(music());
+      expect(lastGap(onChange)).toEqual({ on: 1, off: 3, mutesMusic: false });
+    });
+
+    it('關閉後再開啟，保留原本的選擇；換模式時也保留', () => {
+      const { onChange } = setUp();
+      fireEvent.click(toggle());
+      fireEvent.change(bars('靜'), { target: { value: '4' } });
+      fireEvent.click(toggle());
+      expect(lastGap(onChange)).toBeNull();
+      fireEvent.click(toggle());
+      expect(bars('靜').value).toBe('4');
+      fireEvent.change(mode(), { target: { value: 'backbeat' } });
+      expect(lastGap(onChange)).toEqual({ on: 2, off: 4, mutesMusic: true });
+    });
   });
 });

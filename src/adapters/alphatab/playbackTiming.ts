@@ -57,5 +57,6 @@ export function samePlace(tick: Tick, starts: readonly Tick[], before: Timing, a
 /** 兩個計畫放出來是否一樣；starts 是樂譜中所有音的起點。一樣就不必重新載入，播放不會停頓。 */
 export const isSamePlan = (a: PlaybackPlan, b: PlaybackPlan, starts: readonly Tick[]): boolean =>
   starts.every((start) => a.toPlaybackTick(start) === b.toPlaybackTick(start)) &&
+  a.mutedBars.join() === b.mutedBars.join() &&
   a.clicks.length === b.clicks.length &&
   a.clicks.every(({ tick, accent }, index) => tick === b.clicks[index]!.tick && accent === b.clicks[index]!.accent);

@@ -90,7 +90,7 @@ describe('samePlace：改變播放時間後，對應到譜上的同一個位置'
 
 describe('isSamePlan', () => {
   const click = { tick: 0, accent: true };
-  const plan = (toPlaybackTick = straight, clicks = [click]) => ({ clicks, toPlaybackTick });
+  const plan = (toPlaybackTick = straight, clicks = [click], mutedBars: number[] = []) => ({ clicks, mutedBars, toPlaybackTick });
 
   it('譜上的音與節拍器聲都在同樣的位置，就不必重新載入', () => {
     expect(isSamePlan(plan(), plan((tick) => tick, [{ ...click }]), [0, 480])).toBe(true);
@@ -102,5 +102,6 @@ describe('isSamePlan', () => {
     expect(isSamePlan(plan(), plan(straight, []), [0, 480])).toBe(false);
     expect(isSamePlan(plan(), plan(straight, [{ tick: 960, accent: true }]), [0, 480])).toBe(false);
     expect(isSamePlan(plan(), plan(straight, [{ tick: 0, accent: false }]), [0, 480])).toBe(false);
+    expect(isSamePlan(plan(), plan(straight, [click], [1]), [0, 480])).toBe(false);
   });
 });
