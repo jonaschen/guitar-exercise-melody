@@ -27,6 +27,9 @@ test('旋律的五線譜、簡譜、六線譜可各自開關，換曲後保留',
   await expectShown(page, { standard: true, numbered: true, tab: false });
   await notation(page, '六線譜').check();
   await expectShown(page, { standard: true, numbered: true, tab: true });
+  await notation(page, '簡譜').uncheck();
+  await expectShown(page, { standard: true, numbered: false, tab: true });
+  await notation(page, '簡譜').check();
   await notation(page, '五線譜').uncheck();
   await expectShown(page, { standard: false, numbered: true, tab: true });
   await notation(page, '六線譜').uncheck();
