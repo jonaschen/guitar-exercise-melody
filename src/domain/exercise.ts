@@ -45,6 +45,8 @@ export type MelodyEvent =
       position: FretPosition;
       /** 如何連到下一個音；沒有時，下一個音照常撥弦 */
       slur?: Slur;
+      /** 使用者輸入時寫的是升或降；沒有時由調號決定怎麼記 */
+      spelling?: 'sharp' | 'flat';
     }
   | { kind: 'rest'; start: Tick; value: NoteValue };
 
@@ -79,5 +81,7 @@ export interface Exercise {
   /** 產生規則改變時遞增；同一個版本與設定必定得到同一首曲子。 */
   generatorVersion: string;
   feel: Feel;
+  /** 使用者自己輸入的段落的名稱；系統產生的曲子沒有 */
+  phraseName?: string;
   bars: Bar[];
 }

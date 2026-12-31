@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExerciseRequest } from '../domain/exercise';
-import { describeExercise } from './labels';
+import { describeExercise, describePhrase } from './labels';
 
 const request: ExerciseRequest = {
   genre: 'pop',
@@ -27,5 +27,9 @@ describe('describeExercise', () => {
     expect(describeExercise({ ...request, genre: 'jazz', chordColor: 'seventh' })).toBe(
       '爵士・中階・G 大調・80 BPM・4 小節・編號 77',
     );
+  });
+
+  it('使用者的段落寫出名稱，不寫編號', () => {
+    expect(describePhrase('副歌', { ...request, genre: 'blues', key: 'E', barCount: 2 })).toBe('我的段落「副歌」・藍調・E 調・80 BPM・2 小節');
   });
 });

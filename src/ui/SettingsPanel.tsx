@@ -20,10 +20,12 @@ interface SettingsPanelProps {
   initial: ExerciseSettings;
   /** 沒有 seed 時換一首新的 */
   onGenerate: (settings: ExerciseSettings, seed?: number) => void;
+  /** 選項改變時告知，讓使用者的段落用同樣的設定伴奏 */
+  onChange?: (settings: ExerciseSettings) => void;
 }
 
 /** 設定只留在這裡，按下「產生練習曲」才送出，避免練到一半譜被換掉。 */
-export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
+export function SettingsPanel({ initial, onGenerate, onChange }: SettingsPanelProps) {
   const [settings, setSettings] = useState(initial);
   /** 最近一次改設定時想要的組合；其中不能用的會被換掉，用來提示改了哪些 */
   const [wanted, setWanted] = useState(initial);
@@ -32,7 +34,9 @@ export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
   const change = (changed: Partial<ExerciseSettings>) => {
     const next = { ...settings, ...changed };
     setWanted(next);
-    setSettings(withinOptions(next));
+    const usable = withinOptions(next);
+    setSettings(usable);
+    onChange?.(usable);
   };
   const generate = (seed?: number) => {
     setWanted(settings);

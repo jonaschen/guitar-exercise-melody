@@ -1,5 +1,7 @@
 import type { Exercise, ExerciseRequest } from '../domain/exercise';
-import { generateExercise } from '../generation/generateExercise';
+import { generateExercise, type GenerationResult } from '../generation/generateExercise';
+import type { Phrase } from '../domain/phrase';
+import { phraseExercise } from '../generation/phraseExercise';
 import { chosen, optionsFor } from '../generation/options';
 import type { ExerciseView, Unsubscribe } from './ports';
 
@@ -87,6 +89,11 @@ export class ExerciseStudio {
     this.#generate(settings, seed);
   }
 
+  /** 改練使用者的段落，用目前選的曲風、調、速度與和弦伴奏。 */
+  showPhrase(phrase: Phrase, settings: ExerciseSettings): void {
+    this.#show(phraseExercise(phrase, settings));
+  }
+
   /** 狀態沒變時回傳同一個物件。 */
   getState(): StudioState {
     return this.#state;
@@ -98,7 +105,10 @@ export class ExerciseStudio {
   }
 
   #generate(settings: ExerciseSettings, seed: number): void {
-    const result = generateExercise({ ...settings, seed });
+    this.#show(generateExercise({ ...settings, seed }));
+  }
+
+  #show(result: GenerationResult): void {
     if (result.ok) {
       this.#state = { exercise: result.exercise, problem: null };
       this.#view.show(result.exercise);

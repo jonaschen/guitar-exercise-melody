@@ -65,6 +65,7 @@ const slur = (event: MelodyEvent): string[] =>
 /** AlphaTab 依調號決定升降記號，會把藍調的 b5 記成升四音，所以指定用降記號。 */
 function spelling(event: MelodyEvent, { chords }: Bar, key: string): string[] {
   if (event.kind === 'rest') return [];
+  if (event.spelling) return [event.spelling === 'flat' ? 'acc b' : 'acc #'];
   const chord = chords.findLast(({ start }) => start <= event.start) ?? chords[0]!;
   return isFlatFifth(event.pitch, key, parseChord(chord.symbol)) ? ['acc b'] : [];
 }

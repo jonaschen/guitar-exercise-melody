@@ -23,7 +23,7 @@ import { seededRandom, type Random } from '../domain/random';
 import { generateRhythm } from './rhythmGenerator';
 
 /** 產生規則改變、同一個 seed 會得到不同曲子時遞增。 */
-const GENERATOR_VERSION = '5';
+export const GENERATOR_VERSION = '5';
 /** 長的曲子條件多，一次成功的機會約三分之一；每次不到 1 毫秒，所以多試幾次 */
 const MAX_ATTEMPTS = 100;
 
@@ -117,7 +117,7 @@ function compose(
   };
 }
 
-const toMelody = (
+export const toMelody = (
   pattern: RhythmPattern,
   pitches: (MidiPitch | null)[],
   positions: Iterator<FretPosition, undefined>,
@@ -129,7 +129,7 @@ const toMelody = (
       : { kind: 'note', start, value, pitch, position: positions.next().value! };
   });
 
-const accompany = ({ chord, voicing }: ChordShape, { strum, drums }: GenreProfile): Omit<Bar, 'melody'> => ({
+export const accompany = ({ chord, voicing }: ChordShape, { strum, drums }: GenreProfile): Omit<Bar, 'melody'> => ({
   chords: inSequence(strum.map((value) => ({ value, symbol: chordSymbol(chord), voicing }))),
   drums: inSequence(drums),
 });

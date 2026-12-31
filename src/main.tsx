@@ -1,9 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AlphaTabPlayer } from './adapters/alphatab/AlphaTabPlayer';
+import { loadPhrases, savePhrases } from './adapters/browser/phraseStorage';
 import { CountGuide } from './application/countGuide';
 import { FeelGuide } from './application/feelGuide';
 import { ExerciseStudio, MAX_SEED } from './application/exerciseStudio';
+import { PhraseBook } from './application/phraseBook';
 import { App } from './ui/App';
 
 const scoreSurface = document.createElement('div');
@@ -12,6 +14,7 @@ const newSeed = () => Math.floor(Math.random() * (MAX_SEED + 1));
 const counting = new CountGuide(player, player);
 const feel = new FeelGuide(player);
 const studio = new ExerciseStudio(counting, newSeed);
+const phrases = new PhraseBook({ load: () => loadPhrases(), save: (all) => savePhrases(all) });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -23,6 +26,7 @@ createRoot(document.getElementById('root')!).render(
       feel={feel}
       counting={counting}
       notation={player}
+      phrases={phrases}
     />
   </StrictMode>,
 );
