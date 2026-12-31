@@ -9,9 +9,22 @@ export interface ClickStrategy {
 
 export type MetronomeMode = 'eighths' | 'beats' | 'backbeat';
 
+/** 響幾小節、靜幾小節，不斷重複（Gap Click）。 */
+export interface Gap {
+  on: number;
+  off: number;
+  /** 靜的小節，旋律、和弦與鼓也不響 */
+  mutesMusic: boolean;
+}
+
+/** 響與靜的小節數可選的範圍。 */
+export const GAP_BARS = [1, 2, 3, 4] as const;
+
 export interface MetronomeSettings {
   mode: MetronomeMode;
   accentFirstBeat: boolean;
+  /** null 表示每小節都響 */
+  gap: Gap | null;
 }
 
 /** 每一小節都在相同的位置響。 */
@@ -28,7 +41,26 @@ export const METRONOME_MODES: Readonly<Record<MetronomeMode, ClickStrategy>> = {
   backbeat: everyBar([2, 4].map(beat)),
 };
 
-export const planClicks = ({ mode, accentFirstBeat }: MetronomeSettings, barCount: number): Click[] =>
+/** bar 由 0 起算；firstBar 是開始響的小節，由 1 起算。 */
+const isInGap = ({ on, off }: Gap, bar: number, firstBar: number): boolean => {
+  const cycle = on + off;
+  const place = (((bar - (firstBar - 1)) % cycle) + cycle) % cycle; // 開始響之前的小節，差是負的
+  return place >= on;
+};
+
+/** @param firstBar 間隙由哪一小節算起，由 1 起算；循環時是循環的起點，才不會整輪都沒有聲音 */
+export const planClicks = (
+  { mode, accentFirstBeat, gap }: MetronomeSettings,
+  barCount: number,
+  firstBar = 1,
+): Click[] =>
   METRONOME_MODES[mode]
     .positions(barCount)
+    .filter((tick) => !gap || !isInGap(gap, Math.floor(tick / BAR_TICKS), firstBar))
     .map((tick) => ({ tick, accent: accentFirstBeat && tick % BAR_TICKS === 0 }));
+
+/** 音樂也要靜音的小節，由 0 起算。 */
+export const mutedBars = ({ gap }: MetronomeSettings, barCount: number, firstBar = 1): number[] =>
+  gap?.mutesMusic
+    ? Array.from({ length: barCount }, (_, bar) => bar).filter((bar) => isInGap(gap, bar, firstBar))
+    : [];

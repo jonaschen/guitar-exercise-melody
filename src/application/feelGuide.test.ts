@@ -13,7 +13,7 @@ function song(genre: 'pop' | 'blues', tempo = 80): Exercise {
   if (!result.ok) throw new Error(result.reason);
   return { ...result.exercise, request: { ...result.exercise.request, tempo } };
 }
-const eighths = { mode: 'eighths', accentFirstBeat: true } as const;
+const eighths = { mode: 'eighths', accentFirstBeat: true, gap: null } as const;
 
 describe('plannerFor', () => {
   const plan = (settings: Partial<FeelSettings>, exercise: Exercise) =>
@@ -30,6 +30,17 @@ describe('plannerFor', () => {
     const { clicks, toPlaybackTick } = plan({ swing }, song('pop'));
     expect(toPlaybackTick(480)).toBe(480);
     expect(clicks.slice(0, 4).map(({ tick }) => tick)).toEqual([0, 480, 960, 1440]);
+  });
+
+  it('間隙靜音由指定的小節算起；搖擺時，靜的小節不變', () => {
+    const gap = { on: 1, off: 1, mutesMusic: true };
+    const planner = plannerFor({ ...DEFAULT_FEEL, metronome: { ...eighths, gap }, swing: 3 });
+    const soundingBars = (firstBar?: number) => [
+      ...new Set(planner(song('blues'), firstBar).clicks.map(({ tick }) => Math.floor(tick / 3840))),
+    ];
+    expect(soundingBars()).toEqual([0, 2, 4, 6, 8, 10]);
+    expect(soundingBars(2)).toEqual([1, 3, 5, 7, 9, 11]);
+    expect(planner(song('blues'), 2).mutedBars).toEqual([0, 2, 4, 6, 8, 10]);
   });
 
   it('預設是自動，依曲子的速度乘上播放倍率決定', () => {
@@ -58,7 +69,7 @@ describe('FeelGuide', () => {
     expect(guide.swing).toBe('auto');
     guide.setSwing(2);
     expect(guide.swing).toBe(2);
-    guide.setMetronome({ mode: 'backbeat', accentFirstBeat: true });
+    guide.setMetronome({ mode: 'backbeat', accentFirstBeat: true, gap: null });
     expect(latest().toPlaybackTick(480)).toBe(640);
     expect(latest().clicks.slice(0, 2).map(({ tick }) => tick)).toEqual([960, 2880]);
     guide.setSpeed(1.2);

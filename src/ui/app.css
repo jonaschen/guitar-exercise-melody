@@ -103,6 +103,7 @@ button {
 
 .loop-control,
 .metronome,
+.gap,
 .count-style {
   display: flex;
   flex-wrap: wrap;

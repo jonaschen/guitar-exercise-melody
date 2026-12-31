@@ -18,11 +18,10 @@ import {
 } from '../../application/practice';
 import type { Exercise } from '../../domain/exercise';
 import type { CountLabel, PlaybackPlan } from '../../domain/playback';
-import { TICKS_PER_QUARTER } from '../../domain/time';
 import { applyCountLabels } from './countLabelTexts';
 import { LineScroller } from './LineScroller';
 import { applyNotations } from './melodyNotations';
-import { replaceClicks } from './metronomeEvents';
+import { countableStart, replaceClicks, silenceBars } from './metronomeEvents';
 import { PART_GAIN } from './partGain';
 import { beatStarts, isSamePlan, samePlace, TimedAlphaTabApi } from './playbackTiming';
 import { PracticeCursor } from './PracticeCursor';
@@ -86,7 +85,11 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
     });
     this.#api.soundFontLoadFailed.on(() => this.#setState({ status: 'failed' }));
     this.#api.playerReady.on(() => this.#syncPlayback());
-    this.#api.midiLoad.on((midi) => replaceClicks(midi, this.#plan().clicks));
+    this.#api.midiLoad.on((midi) => {
+      const { clicks, mutedBars } = this.#plan();
+      replaceClicks(midi, clicks);
+      silenceBars(midi, mutedBars);
+    });
     // 在 AlphaTab 的事件處理中下的指令，要等處理完才執行，會和之後的設定對調順序，所以等事件結束再恢復
     this.#api.midiLoaded.on(() => queueMicrotask(() => this.#finishReload()));
     // 數拍時位置不動，第一次前進就是聽到曲子開始的時候。
@@ -113,7 +116,7 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
     this.#labels = labels;
     this.#api.timing = this.#plan().toPlaybackTick;
     this.#cursor.isUneven = exercise.feel === 'swing';
-    this.setLoop(null);
+    this.#markLoop(null);
     this.#scroller.reset();
     // 只畫前兩軌；鼓軌不顯示，但仍在播放資料中
     this.#api.tex(toAlphaTex(exercise), [TRACK.melody, TRACK.chords]);
@@ -160,6 +163,12 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
   }
 
   setLoop(range: BarRange | null): void {
+    const current = this.#plan();
+    this.#markLoop(range);
+    this.#replaceWith(current, this.#plan()); // 間隙靜音由循環的起點算起
+  }
+
+  #markLoop(range: BarRange | null): void {
     this.#loop = range;
     const first = range && this.#api.score?.masterBars[range.first - 1];
     const last = range && this.#api.score?.masterBars[range.last - 1];
@@ -171,7 +180,11 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
   apply(planner: PlaybackPlanner): void {
     const current = this.#plan();
     this.#planner = planner;
-    const next = this.#plan();
+    this.#replaceWith(current, this.#plan());
+  }
+
+  /** 聽起來有改變時，重新載入播放資料，再從原處繼續。 */
+  #replaceWith(current: PlaybackPlan, next: PlaybackPlan): void {
     const { score, timing: before } = this.#api;
     const starts = score ? beatStarts(score) : [];
     if (isSamePlan(current, next, starts)) return;
@@ -215,8 +228,8 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
   }
 
   #plan(): PlaybackPlan {
-    if (!this.#exercise) return { clicks: [], toPlaybackTick: (tick) => tick };
-    return this.#planner(this.#exercise);
+    if (!this.#exercise) return { clicks: [], mutedBars: [], toPlaybackTick: (tick) => tick };
+    return this.#planner(this.#exercise, this.#loop?.first);
   }
 
   /** 直接讀取播放器的現況：音色檔還沒載入時，AlphaTab 也會送出「已暫停」事件。 */
@@ -264,9 +277,8 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
     if (this.#isCountingIn) this.#cursor.startCounting();
   }
 
-  /** 要數拍時從整拍開始，否則暫停在反拍後，數的拍子和曲子會對不上。 */
   #startTick(tick: number): number {
-    return this.#hasCountIn ? tick - (tick % TICKS_PER_QUARTER) : tick;
+    return this.#hasCountIn ? countableStart(tick, this.#plan().clicks) : tick;
   }
 
   /** 停止與自然播完都會回到曲首，或循環的起點。 */

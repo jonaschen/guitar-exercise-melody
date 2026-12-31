@@ -4,7 +4,7 @@ import path from 'node:path';
 import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
 import type { Click } from '../../domain/playback';
-import { replaceClicks } from './metronomeEvents';
+import { countableStart, replaceClicks, silenceBars } from './metronomeEvents';
 import { withPlaybackTiming } from './playbackTiming';
 
 /**
@@ -145,6 +145,20 @@ describe('節拍器', () => {
 });
 
 describe('播放資料', () => {
+  it('移除某一小節的起音後，那一小節沒有聲音，其他小節與曲長不變', () => {
+    const tex = '\\tempo 120 \\ts (4 4) 0.2.4 0.2.4 0.2.4 0.2.4 | 0.2.4 0.2.4 0.2.4 0.2.4 | 0.2.4 0.2.4 0.2.4 0.2.4';
+    const midi = toMidi(parse(tex));
+    const whole = synthesize(toMidi(parse(tex)), 'music');
+    silenceBars(midi, [1]);
+    expect(noteStarts(midi)).toEqual([0, 1, 2, 3, 8, 9, 10, 11].map((beat) => beat * BEAT));
+    const samples = synthesize(midi, 'music');
+    expect(samples.length).toBe(whole.length);
+    const peak = (from: number, to: number) =>
+      samples.slice((from * SAMPLE_RATE) / 2, (to * SAMPLE_RATE) / 2).reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+    expect(peak(6, 8)).toBeLessThan(peak(0, 4) / 30); // 前 1 秒還有上一個音的尾音，之後約剩 2%
+    expect(peak(8, 12)).toBeGreaterThan(peak(0, 4) / 2);
+  });
+
   it('所有音軌都會進入播放資料，與畫面顯示哪些軌無關', () => {
     const score = parse(
       '\\track "A" 0.2.1 | \\track "D" { instrument percussion } \\articulation defaults KickHit.1 |',
@@ -433,6 +447,25 @@ describe('播放器', () => {
       expect(counted).toEqual([4, 5, 6, 7]);
     });
 
+    it('節拍器有間隙時，從有聲音的小節開始照常數；靜的小節從頭開始，一律數 4 下', () => {
+      const { player, render } = createPlayer();
+      const clicks = inEveryBar([0, 1, 2, 3], true).filter(({ tick }) => tick < 4 * BEAT || tick >= 8 * BEAT);
+      const midi = toMidi(parse(Array(BARS).fill('0.2.1').join(' | ')));
+      replaceClicks(midi, clicks);
+      player.loadSoundFont(soundFont, false);
+      player.loadMidiFile(midi);
+      player.setChannelMute(0, true);
+      player.countInVolume = 1;
+      const startAndCount = (beat: number) => {
+        const start = countableStart(beat * BEAT, clicks);
+        player.tickPosition = start;
+        player.play();
+        const { length } = heard(render(5));
+        player.stop();
+        return [start / BEAT, length];
+      };
+      expect([0, 2.5, 4, 5, 7.5, 8, 11].map(startAndCount)).toEqual([[0, 4], [2, 6], [4, 4], [4, 4], [4, 4], [8, 4], [11, 7]]);
+    });
 
     it('數到一半暫停，會留在原本的位置', () => {
       const { player, render } = playKicks(2);
