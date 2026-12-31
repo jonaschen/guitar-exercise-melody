@@ -18,12 +18,13 @@ import {
 } from '../../application/practice';
 import type { Exercise } from '../../domain/exercise';
 import type { CountLabel, PlaybackPlan } from '../../domain/playback';
+import type { Tick } from '../../domain/time';
 import { applyCountLabels } from './countLabelTexts';
 import { LineScroller } from './LineScroller';
 import { applyNotations } from './melodyNotations';
 import { countableStart, replaceClicks, silenceBars } from './metronomeEvents';
 import { PART_GAIN } from './partGain';
-import { beatStarts, isSamePlan, samePlace, TimedAlphaTabApi } from './playbackTiming';
+import { beatStarts, inFirstRound, isSamePlan, samePlace, TimedAlphaTabApi } from './playbackTiming';
 import { PracticeCursor } from './PracticeCursor';
 import { toAlphaTex, TRACK } from './toAlphaTex';
 
@@ -114,7 +115,8 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
     this.#resume = null;
     this.#exercise = exercise;
     this.#labels = labels;
-    this.#api.timing = this.#plan().toPlaybackTick;
+    const { toPlaybackTick, repeat } = this.#plan();
+    Object.assign(this.#api, { timing: toPlaybackTick, repeat });
     this.#cursor.isUneven = exercise.feel === 'swing';
     this.#markLoop(null);
     this.#scroller.reset();
@@ -164,41 +166,49 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
 
   setLoop(range: BarRange | null): void {
     const current = this.#plan();
+    const tick = this.#scoreTick(current);
     this.#markLoop(range);
-    this.#replaceWith(current, this.#plan()); // 間隙靜音由循環的起點算起
+    const start = range && this.#api.score?.masterBars[range.first - 1]?.start;
+    this.#replaceWith(current, this.#plan(), start ?? tick); // 間隙靜音與隨機靜音都和循環的範圍有關
   }
 
   #markLoop(range: BarRange | null): void {
     this.#loop = range;
     const first = range && this.#api.score?.masterBars[range.first - 1];
     const last = range && this.#api.score?.masterBars[range.last - 1];
+    const rounds = this.#plan().repeat?.rounds ?? 1;
     this.#api.isLooping = range !== null;
     this.#api.playbackRange =
-      first && last ? { startTick: first.start, endTick: last.start + last.calculateDuration() } : null;
+      first && last
+        ? { startTick: first.start, endTick: first.start + (last.start + last.calculateDuration() - first.start) * rounds }
+        : null;
   }
 
   apply(planner: PlaybackPlanner): void {
     const current = this.#plan();
     this.#planner = planner;
-    this.#replaceWith(current, this.#plan());
+    this.#replaceWith(current, this.#plan(), this.#scoreTick(current));
   }
 
-  /** 聽起來有改變時，重新載入播放資料，再從原處繼續。 */
-  #replaceWith(current: PlaybackPlan, next: PlaybackPlan): void {
+  /** 現在的播放位置，換算成展開好幾輪之前的位置。 */
+  #scoreTick({ repeat }: PlaybackPlan): Tick {
+    return this.#resume?.tick ?? inFirstRound(this.#api.tickPosition, repeat);
+  }
+
+  /** 聽起來有改變時，重新載入播放資料，再由 tick 繼續。 */
+  #replaceWith(current: PlaybackPlan, next: PlaybackPlan, tick: Tick): void {
     const { score, timing: before } = this.#api;
     const starts = score ? beatStarts(score) : [];
     if (isSamePlan(current, next, starts)) return;
     const after = next.toPlaybackTick;
-    this.#api.timing = after;
-    this.#resume ??= {
-      tick: this.#api.tickPosition,
-      isPlaying: this.#isPlaying(),
-      isCountingIn: this.#isCountingIn,
-      pending: 0,
-    };
-    this.#resume.tick = samePlace(this.#resume.tick, starts, before, after);
+    this.#resume ??= { tick, isPlaying: this.#isPlaying(), isCountingIn: this.#isCountingIn, pending: 0 };
+    this.#resume.tick = samePlace(tick, starts, before, after);
     this.#resume.pending++;
+    Object.assign(this.#api, { timing: after, repeat: next.repeat });
+    this.#applyMix('metronome');
     this.#api.loadMidiForScore();
+    // 展開的輪數變了，範圍的終點也跟著變。要等載入後再設定，AlphaTab 才找得到終點來標示範圍
+    if (next.repeat || current.repeat) this.#markLoop(this.#loop);
     // 游標會沿用舊的時間，重新繪譜後才會更新
     if (starts.some((start) => before(start) !== after(start))) this.#api.render();
   }
@@ -228,8 +238,8 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
   }
 
   #plan(): PlaybackPlan {
-    if (!this.#exercise) return { clicks: [], mutedBars: [], toPlaybackTick: (tick) => tick };
-    return this.#planner(this.#exercise, this.#loop?.first);
+    if (!this.#exercise) return { clicks: [], mutedBars: [], repeat: null, toPlaybackTick: (tick) => tick };
+    return this.#planner(this.#exercise, this.#loop);
   }
 
   /** 直接讀取播放器的現況：音色檔還沒載入時，AlphaTab 也會送出「已暫停」事件。 */
@@ -241,8 +251,9 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
   #applyMix(part: Part): void {
     const { muted, volume } = this.#mix[part];
     if (part === 'metronome') {
-      // 節拍器沒有獨立的靜音開關
-      this.#api.metronomeVolume = muted ? 0 : volume * PART_GAIN.metronome;
+      // 節拍器沒有獨立的靜音開關。一下都不響時，AlphaTab 會自動補回整排，所以也用音量關掉
+      const isSilent = muted || this.#plan().clicks.length === 0;
+      this.#api.metronomeVolume = isSilent ? 0 : volume * PART_GAIN.metronome;
       this.#applyCountIn();
       return;
     }

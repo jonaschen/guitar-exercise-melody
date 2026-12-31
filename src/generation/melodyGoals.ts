@@ -1,7 +1,7 @@
 import type { Bar, MelodyEvent, MelodyGoal } from '../domain/exercise';
 import { durationOf, TICKS_PER_QUARTER } from '../domain/time';
 import type { RhythmPattern, RhythmSet } from './genreProfile';
-import type { Random } from './random';
+import type { Random } from '../domain/random';
 import { addSlurs, canSlur, countSlurs, type Move } from './slurs';
 
 /** 一種旋律目標如何改變節奏、選音與奏法（設計規劃 5.3）。新增目標時加在 MELODY_GOALS。 */

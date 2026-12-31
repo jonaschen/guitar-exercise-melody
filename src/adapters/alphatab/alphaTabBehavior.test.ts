@@ -447,6 +447,26 @@ describe('播放器', () => {
       expect(counted).toEqual([4, 5, 6, 7]);
     });
 
+    it('隨機拿掉幾下後，不論從哪一拍開始，數完都剛好接上小節', () => {
+      const { player, render } = createPlayer();
+      // 第 1 小節只剩第 1、4 拍，第 2 小節只剩第 2 拍，第 3 小節只剩第 1 拍
+      const clicks = [0, 3, 5, 8].map((beat) => ({ tick: beat * BEAT, accent: beat % 4 === 0 }));
+      const midi = toMidi(parse(Array(BARS).fill('0.2.1').join(' | ')));
+      replaceClicks(midi, clicks);
+      player.loadSoundFont(soundFont, false);
+      player.loadMidiFile(midi);
+      player.setChannelMute(0, true);
+      player.countInVolume = 1;
+      for (let beat = 0; beat < BARS * 4; beat++) {
+        const start = countableStart(beat * BEAT, clicks);
+        expect(Math.floor(start / BEAT / 4)).toBe(Math.floor(beat / 4)); // 仍在同一小節
+        player.tickPosition = start;
+        player.play();
+        expect(heard(render(5)).length, `第 ${beat} 拍`).toBe(4 + ((start / BEAT) % 4));
+        player.stop();
+      }
+    });
+
     it('節拍器有間隙時，從有聲音的小節開始照常數；靜的小節從頭開始，一律數 4 下', () => {
       const { player, render } = createPlayer();
       const clicks = inEveryBar([0, 1, 2, 3], true).filter(({ tick }) => tick < 4 * BEAT || tick >= 8 * BEAT);

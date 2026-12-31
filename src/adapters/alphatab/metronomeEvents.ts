@@ -17,12 +17,14 @@ export function replaceClicks(midi: alphaMidi.MidiFile, clicks: readonly Click[]
     const others = track.events.filter((event) => !(event instanceof alphaMidi.AlphaTabMetronomeEvent));
     track.events.splice(0, track.events.length, ...others);
   }
-  for (const { tick, accent } of clicks) {
-    const counter = accent ? ACCENT : NORMAL;
-    const duration = (BAR_TICKS + (tick % BAR_TICKS)) / (BAR_TICKS / TICKS_PER_QUARTER + counter);
-    midi.addEvent(new alphaMidi.AlphaTabMetronomeEvent(0, tick, counter, duration, 0));
+  for (const click of clicks) {
+    const { tick, accent } = click;
+    midi.addEvent(new alphaMidi.AlphaTabMetronomeEvent(0, tick, accent ? ACCENT : NORMAL, lengthOf(click), 0));
   }
 }
+
+const lengthOf = ({ tick, accent }: Click): Tick =>
+  (BAR_TICKS + (tick % BAR_TICKS)) / (BAR_TICKS / TICKS_PER_QUARTER + (accent ? ACCENT : NORMAL));
 
 const barOf = (tick: Tick) => Math.floor(tick / BAR_TICKS);
 
@@ -39,9 +41,11 @@ export function silenceBars(midi: alphaMidi.MidiFile, bars: readonly number[]): 
 
 /**
  * 要數拍時從哪裡開始。一律從整拍開始，否則暫停在反拍後，數的拍子和曲子會對不上。
- * 節拍器整小節不響時，AlphaTab 找不到事件來推算，只會數一小節，所以從那一小節的開頭開始。
+ * AlphaTab 只看距離在一個事件長度內的節拍器聲；附近的都靜音時，它不知道是第幾拍，只會數一小節，
+ * 所以改從小節的開頭開始。
  */
 export function countableStart(tick: Tick, clicks: readonly Click[]): Tick {
-  const isSilentBar = !clicks.some((click) => barOf(click.tick) === barOf(tick));
-  return tick - (tick % (isSilentBar ? BAR_TICKS : TICKS_PER_QUARTER));
+  const beat = tick - (tick % TICKS_PER_QUARTER);
+  const next = clicks.find((click) => click.tick >= beat);
+  return next && next.tick - beat < lengthOf(next) ? beat : tick - (tick % BAR_TICKS);
 }
