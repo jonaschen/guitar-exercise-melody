@@ -5,6 +5,8 @@ const summary = (page: Page) => page.getByRole('heading', { level: 2 });
 const chord = (page: Page, symbol: string) => page.locator('.at-surface').getByText(symbol, { exact: true });
 
 test('選藍調會換成可用的調與 12 小節，產生後看得到和弦並能播放', async ({ page }) => {
+  // 頂端的和弦圖與最後一行要同時在畫面內：AlphaTab 會收起離畫面太遠的行
+  await page.setViewportSize({ width: 1280, height: 2400 });
   await page.goto('/');
   await expect(page.getByRole('button', { name: '播放' })).toBeEnabled();
   await page.getByRole('radio', { name: '藍調' }).check();
@@ -15,9 +17,6 @@ test('選藍調會換成可用的調與 12 小節，產生後看得到和弦並�
 
   await page.getByRole('button', { name: '產生練習曲' }).click();
   await expect(summary(page)).toHaveText(/^藍調・初階・E 調・80 BPM・12 小節・編號 \d+$/);
-  // AlphaTab 只畫畫面附近的幾行，先捲到最後，12 小節才會都畫出來
-  await cursorAtStart(page);
-  await page.getByText('第三方授權').scrollIntoViewIfNeeded();
   // 和弦圖一次，加上每次轉換：E7 在第 1、7、11 小節，A7 在 5、10，B7 在 9、12
   await expect(chord(page, 'E7')).toHaveCount(4);
   await expect(chord(page, 'A7')).toHaveCount(3);

@@ -31,28 +31,32 @@ describe('optionsFor', () => {
         ...beginner,
         tempo: { min: 60, max: 140 },
         chordVoicings: ['open', 'barre'],
+        positions: ['open', 'fret5', 'fret7'],
       });
+      expect(beginner.positions).toEqual(['open']);
     }
   });
 
   it.each(options.genres.flatMap((genre) => levels.map((level) => [genre, level] as const)))('%s、%s：列出的每一種組合都能產生，速度包含頭尾', (genre, level) => {
-    const { chordVoicings, chordColors, ...options } = optionsFor(genre, level);
+    const { chordVoicings, chordColors, positions, ...options } = optionsFor(genre, level);
     const chords = chordVoicings.flatMap((chordVoicing) => chordColors.map((chordColor) => ({ chordVoicing, chordColor })));
     const harmonies = chords.flatMap((chord) => optionsFor(genre, level, chord).keys.map((key) => ({ ...chord, key })));
     for (const harmony of harmonies) {
       for (const barCount of options.barCounts) {
         for (const tempo of [options.tempo.min, options.tempo.max]) {
-          const result = generateExercise({
-            genre,
-            level,
-            ...harmony,
-            tempo,
-            barCount,
-            position: 'open',
-            melodyGoal: 'none',
-            seed: 1,
-          });
-          expect(result.ok).toBe(true);
+          for (const position of positions) {
+            const result = generateExercise({
+              genre,
+              level,
+              ...harmony,
+              tempo,
+              barCount,
+              position,
+              melodyGoal: 'none',
+              seed: 1,
+            });
+            expect(result.ok).toBe(true);
+          }
         }
       }
     }

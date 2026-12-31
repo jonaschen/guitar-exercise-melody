@@ -48,6 +48,13 @@ describe('ExerciseStudio', () => {
     expect(studio.getState()).toEqual({ exercise: shown[1], problem: null });
   });
 
+  it('把位無法產生時，保留原本的譜並說明原因', () => {
+    const { studio, shown } = setUp();
+    studio.generate({ ...DEFAULT_SETTINGS, position: 'fret5' });
+    expect(shown).toHaveLength(1);
+    expect(studio.getState()).toEqual({ exercise: shown[0], problem: expect.stringContaining('把位') as string });
+  });
+
   it('狀態改變時通知，取消後不再通知；沒改變時回傳同一個物件', () => {
     const { studio } = setUp();
     const listener = vi.fn();
@@ -62,10 +69,16 @@ describe('ExerciseStudio', () => {
 });
 
 describe('withinOptions', () => {
-  it('換成固定七和弦的曲風或沒有封閉和弦的程度時，改成可選的，調也依改過的按法決定', () => {
-    const barre = { ...DEFAULT_SETTINGS, level: 'intermediate', key: 'C', chordVoicing: 'barre' } as const;
+  it('換成固定七和弦的曲風或沒有封閉和弦與高把位的程度時，改成可選的，調也依改過的按法決定', () => {
+    const barre = { ...DEFAULT_SETTINGS, level: 'intermediate', key: 'C', chordVoicing: 'barre', position: 'fret7' } as const;
     expect(withinOptions(barre)).toEqual(barre);
-    expect(withinOptions({ ...barre, level: 'beginner' })).toEqual({ ...barre, level: 'beginner', chordVoicing: 'open', key: 'G' });
+    expect(withinOptions({ ...barre, level: 'beginner' })).toEqual({
+      ...barre,
+      level: 'beginner',
+      chordVoicing: 'open',
+      position: 'open',
+      key: 'G',
+    });
     expect(withinOptions({ ...barre, genre: 'jazz' })).toEqual({ ...barre, genre: 'jazz', chordColor: 'seventh' });
   });
 

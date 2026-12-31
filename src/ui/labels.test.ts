@@ -16,10 +16,10 @@ const request: ExerciseRequest = {
 };
 
 describe('describeExercise', () => {
-  it('和弦按法與色彩和預設不同時才寫出來', () => {
+  it('和弦按法、色彩與把位和預設不同時才寫出來', () => {
     expect(describeExercise(request)).toBe('流行・中階・G 大調・80 BPM・4 小節・編號 77');
-    expect(describeExercise({ ...request, chordVoicing: 'barre', chordColor: 'seventh' })).toBe(
-      '流行・中階・封閉和弦・七和弦・G 大調・80 BPM・4 小節・編號 77',
+    expect(describeExercise({ ...request, chordVoicing: 'barre', chordColor: 'seventh', position: 'fret5' })).toBe(
+      '流行・中階・封閉和弦・七和弦・第 5 把位・G 大調・80 BPM・4 小節・編號 77',
     );
   });
 

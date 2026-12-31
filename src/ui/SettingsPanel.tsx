@@ -9,6 +9,7 @@ import {
   CHORD_VOICING_LABELS,
   GENRE_LABELS,
   LEVEL_LABELS,
+  POSITION_LABELS,
   tempoLabel,
 } from './labels';
 import { SelectField } from './SelectField';
@@ -66,6 +67,13 @@ export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
             value={settings.chordColor}
             labelOf={(color) => CHORD_COLOR_LABELS[color]}
             onChange={(chordColor) => change({ chordColor })}
+          />
+          <SelectField
+            label="把位"
+            options={options.positions}
+            value={settings.position}
+            labelOf={(position) => POSITION_LABELS[position]}
+            onChange={(position) => change({ position })}
           />
         </div>
         <ChoiceGroup

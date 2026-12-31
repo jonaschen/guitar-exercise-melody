@@ -1,6 +1,6 @@
 import { assert, constant, constantFrom, integer, property, record, tuple } from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { DrumPiece, Exercise, ExerciseRequest, GenreId, LevelId, MelodyEvent } from '../domain/exercise';
+import type { DrumPiece, Exercise, ExerciseRequest, GenreId, LevelId, MelodyEvent, PositionId } from '../domain/exercise';
 import { findViolations } from '../domain/exerciseRules';
 import { chordTones, majorScale, parseChord, pitchClassOf } from '../domain/harmony';
 import { durationOf } from '../domain/time';
@@ -40,6 +40,7 @@ const eventsOf = (exercise: Exercise) => exercise.bars.flatMap((bar) => bar.melo
 const isSyncopated = ({ kind, start, value }: MelodyEvent) =>
   kind === 'note' && start % 960 !== 0 && (start % 960) + durationOf(value) > 960;
 
+const FRETS: Record<PositionId, [number, number]> = { open: [0, 4], fret5: [5, 8], fret7: [7, 10] };
 const MAX_LEAP: Record<LevelId, number> = { beginner: 7, intermediate: 12 };
 const COMBINATIONS = (Object.keys(GENRES) as GenreId[]).flatMap((genre) =>
   (Object.keys(MAX_LEAP) as LevelId[]).map((level) => [genre, level] as const),
@@ -47,7 +48,7 @@ const COMBINATIONS = (Object.keys(GENRES) as GenreId[]).flatMap((genre) =>
 
 /** 每個曲風與程度都跑同一套；新增曲風時自動套用。 */
 describe.each(COMBINATIONS)('GenreProfile 契約：%s、%s', (genre, level) => {
-  const { keys, barCounts, tempo, chordVoicings, chordColors } = optionsFor(genre, level);
+  const { keys, barCounts, tempo, chordVoicings, chordColors, positions } = optionsFor(genre, level);
   // 可選的調隨按法與色彩改變，所以三項一起列出
   const harmonies = chordVoicings.flatMap((chordVoicing) =>
     chordColors.flatMap((chordColor) =>
@@ -60,6 +61,7 @@ describe.each(COMBINATIONS)('GenreProfile 契約：%s、%s', (genre, level) => {
       genre: constant(genre),
       level: constant(level),
       tempo: integer(tempo),
+      position: constantFrom(...positions),
       barCount: constantFrom(...barCounts),
       seed: integer(),
     }),
@@ -105,14 +107,17 @@ describe.each(COMBINATIONS)('GenreProfile 契約：%s、%s', (genre, level) => {
     });
   });
 
-  it(`相鄰音不超過 ${MAX_LEAP[level]} 半音，格數在 0–4`, async () => {
+  it(`相鄰音不超過 ${MAX_LEAP[level]} 半音，格數在所選的把位內`, async () => {
     await forAnyRequest((exercise) => {
       const pitches = pitchesOf(exercise);
       pitches.slice(1).forEach((pitch, index) => {
         expect(Math.abs(pitch - pitches[index]!)).toBeLessThanOrEqual(MAX_LEAP[level]);
       });
       for (const event of exercise.bars.flatMap((bar) => bar.melody)) {
-        if (event.kind === 'note') expect(event.position.fret).toBeLessThanOrEqual(4);
+        const [lowest, highest] = FRETS[exercise.request.position];
+        if (event.kind !== 'note') continue;
+        expect(event.position.fret).toBeGreaterThanOrEqual(lowest);
+        expect(event.position.fret).toBeLessThanOrEqual(highest);
       }
     });
   });
@@ -211,6 +216,24 @@ describe('generateExercise：和弦按法與色彩', () => {
         }
       }
     }
+  });
+});
+
+describe('generateExercise：把位', () => {
+  const used = (genre: GenreId, position: PositionId) => {
+    const { keys, barCounts } = optionsFor(genre, 'intermediate');
+    // 有些調的音階在某一格沒有音，例如 G 大調的第 6 格，所以看所有的調
+    const songs = keys.flatMap((key) =>
+      SEEDS.flatMap((seed) =>
+        eventsOf(generate({ genre, level: 'intermediate', key, barCount: barCounts[0]!, position, seed })),
+      ),
+    );
+    return new Set(songs.flatMap((event) => (event.kind === 'note' ? [event.position.fret] : [])));
+  };
+
+  it.each(Object.keys(GENRES) as GenreId[])('%s：第 5、第 7 把位的四格都用得到，不用其他格與空弦', (genre) => {
+    expect([...used(genre, 'fret5')].sort((a, b) => a - b)).toEqual([5, 6, 7, 8]);
+    expect([...used(genre, 'fret7')].sort((a, b) => a - b)).toEqual([7, 8, 9, 10]);
   });
 });
 

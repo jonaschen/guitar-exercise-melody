@@ -40,7 +40,8 @@ export function generateExercise(request: ExerciseRequest): GenerationResult {
     const exercise = compose(request, genre, limits, random);
     if (exercise && findViolations(exercise).length === 0) return { ok: true, exercise };
   }
-  return failure(`試了 ${MAX_ATTEMPTS} 次仍找不到合適的旋律，請換一首或調整設定`);
+  const { min, max } = POSITION_FRETS[request.position];
+  return failure(`在第 ${min}–${max} 格內試了 ${MAX_ATTEMPTS} 次仍找不到合適的旋律，請換一首或改用其他把位`);
 }
 
 const failure = (reason: string): GenerationResult => ({ ok: false, reason });
