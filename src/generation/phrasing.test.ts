@@ -41,12 +41,14 @@ const ECHOES: Record<number, [number, number][]> = {
   4: [[3, 1]],
   8: [[3, 1], [5, 1], [6, 2]],
   12: [[3, 1], [5, 1], [6, 2], [7, 3], [8, 4], [10, 9], [11, 1]],
+  16: [[3, 1], [5, 1], [6, 2], [7, 3], [8, 4], [11, 9], [13, 1], [14, 2], [15, 3]],
 };
 /** 〔問句結束的小節，答句結束的小節〕 */
 const PHRASE_ENDS: Record<number, { questions: number[]; answers: number[] }> = {
   4: { questions: [2], answers: [4] },
   8: { questions: [2, 6], answers: [4, 8] },
   12: { questions: [2, 6], answers: [4, 8, 12] },
+  16: { questions: [2, 6, 10, 12, 14], answers: [4, 8, 16] },
 };
 
 describe.each(cases)('樂句：%s、%s、%i 小節', (genre, level, barCount) => {
@@ -90,4 +92,28 @@ it('和弦也相同的重複，一個音都不改，圓滑音也相同', () => {
     expect(bars[4]!.melody).toEqual(bars[0]!.melody);
     expect(bars[5]!.melody).toEqual(bars[1]!.melody);
   }
+});
+
+describe.each(['pop', 'jazz'] as const)('16 小節的 AABA：%s', (genre) => {
+  const songs = levels.flatMap((level) => songsOf(genre, level, 16));
+  const chordsOf = (bars: Bar[]) => bars.map(({ chords }) => chords[0]!.symbol);
+
+  it('A 段唱三次：第二次完全相同，第三次只有最後一小節不同', () => {
+    for (const { bars } of songs) {
+      expect(bars.slice(4, 8)).toEqual(bars.slice(0, 4));
+      expect(bars.slice(12, 15)).toEqual(bars.slice(0, 3));
+    }
+  });
+
+  it('B 段的節奏與和弦都和 A 段不同，最高點在這裡；最後停在第五級，帶回主題', () => {
+    for (const { bars, request } of songs) {
+      const [a, b] = [bars.slice(0, 4), bars.slice(8, 12)];
+      expect(rhythmOf(b[0]!)).not.toBe(rhythmOf(a[0]!));
+      expect(chordsOf(b)).not.toEqual(chordsOf(a));
+      const highest = Math.max(...bars.flatMap(pitchesOf));
+      expect(b.flatMap(pitchesOf)).toContain(highest);
+      const fifth = (pitchClassOf(request.key) + 7) % 12;
+      expect(chordTones(parseChord(chordsOf(b)[3]!))[0]).toBe(fifth);
+    }
+  });
 });

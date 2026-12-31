@@ -12,16 +12,16 @@ describe('optionsFor', () => {
     expect(options.levels).toEqual(['beginner', 'intermediate']);
   });
 
-  it('流行、初階：調是 G、D、A，速度 60–90，4 或 8 小節', () => {
-    expect(options).toMatchObject({ keys: ['G', 'D', 'A'], tempo: { min: 60, max: 90 }, barCounts: [4, 8] });
+  it('流行、初階：調是 G、D、A，速度 60–90，4、8 或 16 小節', () => {
+    expect(options).toMatchObject({ keys: ['G', 'D', 'A'], tempo: { min: 60, max: 90 }, barCounts: [4, 8, 16] });
   });
 
   it('藍調、初階：調是 D、A、E，固定 12 小節', () => {
     expect(optionsFor('blues', 'beginner')).toMatchObject({ keys: ['D', 'A', 'E'], barCounts: [12] });
   });
 
-  it('爵士、初階：調是 C、G、D，4 或 8 小節', () => {
-    expect(optionsFor('jazz', 'beginner')).toMatchObject({ keys: ['C', 'G', 'D'], barCounts: [4, 8] });
+  it('爵士、初階：調是 C、G、D，4、8 或 16 小節', () => {
+    expect(optionsFor('jazz', 'beginner')).toMatchObject({ keys: ['C', 'G', 'D'], barCounts: [4, 8, 16] });
   });
 
   it('中階的速度是 60–140，調與長度和初階相同', () => {
@@ -80,7 +80,7 @@ describe('optionsFor', () => {
       expect(failed).toEqual([]);
       expect(tried).toBeGreaterThanOrEqual(20 * chordVoicings.length * positions.length * melodyGoals.length * 3);
     },
-    30_000,
+    60_000,
   );
 
   it('和弦按法：初階只有開放，中階加上封閉；和弦色彩：流行兩種，藍調與爵士固定七和弦', () => {

@@ -12,13 +12,13 @@ export interface ChordGoals {
 const SHAPES: Record<ChordVoicing, readonly ChordShape[]> = { open: OPEN_CHORDS, barre: BARRE_CHORDS };
 
 /** 依練習目標決定可用的和弦進行與按法。 */
-export const harmonyFor = (
-  { progressions }: Pick<GenreProfile, 'progressions'>,
+export function harmonyFor(
+  { progressions, bridge }: Pick<GenreProfile, 'progressions' | 'bridge'>,
   { chordVoicing, chordColor }: ChordGoals,
-): { progressions: readonly Progression[]; shapes: readonly ChordShape[] } => ({
-  progressions: chordColor === 'seventh' ? progressions.map((chords) => chords.map(withSeventh)) : progressions,
-  shapes: SHAPES[chordVoicing],
-});
+): { progressions: Progression[]; bridge: Progression | undefined; shapes: readonly ChordShape[] } {
+  const color = (chords: Progression) => (chordColor === 'seventh' ? chords.map(withSeventh) : chords);
+  return { progressions: progressions.map(color), bridge: bridge && color(bridge), shapes: SHAPES[chordVoicing] };
+}
 
 /** 三和弦加上調內的七音：第五級是屬七和弦，其餘的大三和弦是大七和弦。已經是七和弦的不變。 */
 function withSeventh({ degree, quality }: DegreeChord): DegreeChord {

@@ -8,11 +8,12 @@ const vi: DegreeChord = { degree: 6, quality: 'minor' };
 
 export const pop: GenreProfile = {
   feel: 'straight',
-  barCounts: [4, 8],
+  barCounts: [4, 8, 16],
   progressions: [
     [I, V, vi, IV],
     [I, IV, V, I],
   ],
+  bridge: [IV, I, IV, V],
   chordColors: ['triad', 'seventh'],
   scale: [0, 2, 4, 7, 9], // 大調五聲
   passingTones: [],

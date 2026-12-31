@@ -13,7 +13,7 @@ const degrees = (progression: (typeof pop.progressions)[number]) =>
 
 const inKey = (key: string, barCount = 4): HarmonyOptions => ({
   key,
-  barCount,
+  form: Array.from({ length: barCount }, () => ({ rhythm: 'a' })),
   progressions: pop.progressions,
   shapes: OPEN_CHORDS,
 });

@@ -33,6 +33,8 @@ export interface GenreProfile {
   feel: Feel;
   barCounts: readonly number[];
   progressions: readonly Progression[];
+  /** AABA 的 B 段用的 4 小節，停在第五級帶回主題。只用 progressions 已有的和弦，可選的調才不會變少 */
+  bridge?: Progression;
   /** 可以選的和弦色彩，第一個是預設 */
   chordColors: readonly ChordColor[];
   /** 旋律在和弦音以外可以使用的音，以高於主音幾個半音表示 */
