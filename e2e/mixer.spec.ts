@@ -86,3 +86,12 @@ test('產生新曲後保留靜音與音量', async ({ page }) => {
   await only(page);
   expect(await loudest(page)).toBeLessThan(SILENCE);
 });
+
+test('音量都是 100% 時，旋律比和弦大聲', async ({ page }) => {
+  await only(page, '旋律');
+  const melody = await loudest(page, 3000, () => playButton(page).click());
+  await page.getByRole('button', { name: '停止' }).click();
+  await only(page, '和弦');
+  const chords = await loudest(page, 3000, () => playButton(page).click());
+  expect(melody / chords).toBeGreaterThan(1.15);
+});
