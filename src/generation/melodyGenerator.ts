@@ -16,6 +16,8 @@ export interface MelodyOptions extends Pick<GenreProfile, 'scale' | 'passingTone
   form: readonly BarPlan[];
   frets: FretRange;
   maxLeap: number;
+  /** 每小節要模仿的高低起伏，音數和節奏相同；沒有時自由選音 */
+  contour?: readonly (readonly MidiPitch[])[] | undefined;
   /** 練習目標對「上一個音接這個音」的加權 */
   moveWeight?: (move: Move) => number;
 }
@@ -48,6 +50,9 @@ const TASTE = {
   raise: 3,
   /** 和弦不同時，重複的樂句可以偏離幾個半音來配合和弦 */
   echoLooseness: 1.2,
+  /** 模仿段落的旋律時，可以偏離幾個半音，以及方向不同時的加權 */
+  contourLooseness: 1.8,
+  offContour: 0.1,
 } as const;
 
 /** 一小節最多重選幾次；選不出來就整首重來 */
@@ -58,6 +63,7 @@ export function generateMelody(options: MelodyOptions, random: Random): (MidiPit
   const { chords, rhythm, form } = options;
   const range = melodyRange(options.frets);
   const peakBar = form.findIndex(({ isPeak }) => isPeak);
+  const contour = options.contour && nearRange(options.contour, range);
   const bars: (MidiPitch | null)[][] = [];
   for (const [bar, pattern] of rhythm.entries()) {
     const plan = form[bar]!;
@@ -79,6 +85,7 @@ export function generateMelody(options: MelodyOptions, random: Random): (MidiPit
         isRaised: plan.isRaised ?? false,
         isExact: !plan.isRaised && chords[bar] === chords[plan.echoes!],
       },
+      model: source ? null : (contour?.[bar] ?? null),
     };
     let pitches: (MidiPitch | null)[] | null = null;
     for (let attempt = 0; attempt < BAR_ATTEMPTS && !pitches; attempt++) {
@@ -102,11 +109,13 @@ interface Place {
   center: number;
   /** 要重複的旋律；和弦也相同時，一個音都不改 */
   echo: { source: readonly MidiPitch[]; isRaised: boolean; isExact: boolean } | null;
+  /** 沒有重複的小節要模仿的旋律 */
+  model: readonly MidiPitch[] | null;
 }
 
 function melodyBar(
   pattern: RhythmPattern,
-  { chord: chordName, plan, isLast, leadsTo, range, center, echo }: Place,
+  { chord: chordName, plan, isLast, leadsTo, range, center, echo, model }: Place,
   before: readonly MidiPitch[],
   firstReach: number,
   { key, scale: scaleSteps, passingTones, chordToneBeats, frets, maxLeap, moveWeight = () => 1 }: MelodyOptions,
@@ -144,7 +153,8 @@ function melodyBar(
           })
         : 1;
     const position = played.length - before.length;
-    const likeness = (pitch: MidiPitch) => (echo ? resemblance(pitch, position, previous, echo) : 1);
+    const likeness = (pitch: MidiPitch) => 
+      echo ? resemblance(pitch, position, previous, echo) : model ? imitation(pitch, position, previous, model) : 1;
     const isWithinReach = (pitch: MidiPitch) =>
       index !== lastNote || leadsTo === undefined || Math.abs(pitch - leadsTo) <= reachAfter(pattern, maxLeap);
     const weights: number[] = range.map((pitch) =>
@@ -187,6 +197,22 @@ function resemblance(
   if (!isFirst && Math.sign(pitch - previous!) !== Math.sign(originalStep)) return 0;
   const wanted = !isRaised ? original : isFirst ? original + TASTE.raise : previous! + originalStep;
   return Math.exp(-(((pitch - wanted) / TASTE.echoLooseness) ** 2) / 2);
+}
+
+/** 模仿段落的旋律：盡量照著高低起伏走，但要配合和弦，所以不強制。 */
+function imitation(pitch: MidiPitch, position: number, previous: MidiPitch | undefined, model: readonly MidiPitch[]): number {
+  const original = model[position]!;
+  const closeness = Math.exp(-(((pitch - original) / TASTE.contourLooseness) ** 2) / 2);
+  const follows = position === 0 || Math.sign(pitch - previous!) === Math.sign(original - model[position - 1]!);
+  return closeness * (follows ? 1 : TASTE.offContour);
+}
+
+/** 整段移動八度，讓平均的高度最接近把位音域的中央。 */
+function nearRange(contour: readonly (readonly MidiPitch[])[], range: readonly MidiPitch[]): MidiPitch[][] {
+  const pitches = contour.flat();
+  const average = pitches.reduce((sum, pitch) => sum + pitch, 0) / pitches.length;
+  const shift = 12 * Math.round(((range[0]! + range.at(-1)!) / 2 - average) / 12);
+  return contour.map((bar) => bar.map((pitch) => pitch + shift));
 }
 
 /** 句尾可以停的音。問句不停在主音，聽起來還沒說完；全曲最後停在主音，和弦不含主音時停在和弦音。 */

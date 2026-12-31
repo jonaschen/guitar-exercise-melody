@@ -5,7 +5,8 @@ import { findViolations } from '../domain/exerciseRules';
 import { barsOf, isComplete, obstacleTo, semitonesOf, type Phrase, type PhraseNote } from '../domain/phrase';
 import type { NoteValue } from '../domain/time';
 import { optionsFor } from './options';
-import { phraseExercise, tonicOf } from './phraseExercise';
+import { phraseExercise } from './phraseExercise';
+import { tonicOf } from './phraseReference';
 
 const settings: Omit<ExerciseRequest, 'seed' | 'barCount'> = {
   genre: 'pop', level: 'beginner', key: 'G', tempo: 80, chordVoicing: 'open', chordColor: 'triad', position: 'open', melodyGoal: 'none',

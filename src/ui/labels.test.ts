@@ -32,4 +32,10 @@ describe('describeExercise', () => {
   it('使用者的段落寫出名稱，不寫編號', () => {
     expect(describePhrase('副歌', { ...request, genre: 'blues', key: 'E', barCount: 2 })).toBe('我的段落「副歌」・藍調・E 調・80 BPM・2 小節');
   });
+
+  it('參考段落時，寫出是哪一段與參考的程度，才能找回同一首', () => {
+    expect(describeExercise({ ...request, reference: { name: '副歌', notes: [], likeness: 'contour' } })).toContain(
+      '4 小節・參考「副歌」（節奏加旋律走向）・編號 77',
+    );
+  });
 });

@@ -1,7 +1,12 @@
 import { useId, useState } from 'react';
-import { optionsFor, settingsChanged, withinOptions, type ExerciseSettings } from '../application/exerciseStudio';
+import {
+  optionsFor, settingsChanged, withinOptions, type ExerciseSettings, type GenerateSettings,
+} from '../application/exerciseStudio';
+import type { Likeness } from '../domain/exercise';
+import type { Phrase } from '../domain/phrase';
 import { AdjustedNotice } from './AdjustedNotice';
 import { ChoiceGroup } from './ChoiceGroup';
+import { ReferenceControl } from './ReferenceControl';
 import { RecallForm } from './RecallForm';
 import { useHotkeys } from './useHotkeys';
 import {
@@ -18,17 +23,22 @@ import { SelectField } from './SelectField';
 
 interface SettingsPanelProps {
   initial: ExerciseSettings;
+  /** 可以參考的段落 */
+  phrases?: readonly Phrase[];
   /** 沒有 seed 時換一首新的 */
-  onGenerate: (settings: ExerciseSettings, seed?: number) => void;
+  onGenerate: (settings: GenerateSettings, seed?: number) => void;
   /** 選項改變時告知，讓使用者的段落用同樣的設定伴奏 */
   onChange?: (settings: ExerciseSettings) => void;
 }
 
 /** 設定只留在這裡，按下「產生練習曲」才送出，避免練到一半譜被換掉。 */
-export function SettingsPanel({ initial, onGenerate, onChange }: SettingsPanelProps) {
+export function SettingsPanel({ initial, phrases = [], onGenerate, onChange }: SettingsPanelProps) {
   const [settings, setSettings] = useState(initial);
   /** 最近一次改設定時想要的組合；其中不能用的會被換掉，用來提示改了哪些 */
   const [wanted, setWanted] = useState(initial);
+  const [referenceId, setReferenceId] = useState<number | null>(null);
+  const [likeness, setLikeness] = useState<Likeness>('rhythm');
+  const phrase = phrases.find(({ id }) => id === referenceId); // 刪除後就不再參考
   const tempoId = useId();
   const options = optionsFor(settings.genre, settings.level, settings);
   const change = (changed: Partial<ExerciseSettings>) => {
@@ -40,7 +50,8 @@ export function SettingsPanel({ initial, onGenerate, onChange }: SettingsPanelPr
   };
   const generate = (seed?: number) => {
     setWanted(settings);
-    onGenerate(settings, ...(seed === undefined ? [] : [seed]));
+    const reference = phrase && { name: phrase.name, notes: phrase.notes, likeness };
+    onGenerate({ ...settings, ...(reference && { reference }) }, ...(seed === undefined ? [] : [seed]));
   };
   const generateNew = () => generate();
   useHotkeys({ n: generateNew, N: generateNew });
@@ -132,6 +143,16 @@ export function SettingsPanel({ initial, onGenerate, onChange }: SettingsPanelPr
           labelOf={barCountLabel}
           onChange={(barCount) => change({ barCount })}
         />
+        {phrases.length > 0 && (
+          <ReferenceControl
+            phrases={phrases}
+            chosen={phrase}
+            likeness={likeness}
+            barCount={settings.barCount}
+            onChoose={setReferenceId}
+            onLikenessChange={setLikeness}
+          />
+        )}
         <button type="submit" className="primary">
           產生練習曲
         </button>

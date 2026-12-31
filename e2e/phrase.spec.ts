@@ -45,3 +45,23 @@ test('輸入自己的段落：邊輸入邊看譜，保存後重新開啟網頁�
   await button(page, '產生練習曲').click();
   await expect(title(page)).toContainText('編號');
 });
+
+test('參考自己的段落產生新曲，用相同的編號找得回來', async ({ page }) => {
+  await page.goto('/');
+  await enter(page);
+  await page.getByRole('textbox', { name: '段落名稱' }).fill('副歌');
+  await button(page, '保存').click();
+  await page.getByRole('combobox', { name: '參考我的段落' }).selectOption('副歌');
+  await page.getByRole('radio', { name: '節奏加旋律走向' }).check();
+  await button(page, '產生練習曲').click();
+  await expect(title(page)).toHaveText(/4 小節・參考「副歌」（節奏加旋律走向）・編號 \d+$/);
+  const first = (await title(page).textContent())!;
+  // 每小節 7 個音，各有一個數拍字幕；三連音的字幕只有這個節奏才有
+  await expect(score(page).getByText('trip', { exact: true })).toHaveCount(4);
+
+  await button(page, '產生練習曲').click();
+  await expect(title(page)).not.toHaveText(first);
+  await page.getByRole('textbox', { name: '曲子編號' }).fill(/編號 (\d+)/.exec(first)![1]!);
+  await button(page, '找回這首').click();
+  await expect(title(page)).toHaveText(first);
+});
