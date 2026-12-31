@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Exercise } from '../domain/exercise';
-import { DEFAULT_SEED, DEFAULT_SETTINGS, ExerciseStudio, parseSeed, withinOptions } from './exerciseStudio';
+import { DEFAULT_SEED, DEFAULT_SETTINGS, ExerciseStudio, parseSeed, settingsChanged, withinOptions } from './exerciseStudio';
 
 function setUp() {
   const shown: Exercise[] = [];
@@ -87,6 +87,14 @@ describe('withinOptions', () => {
     const settings = { ...DEFAULT_SETTINGS, key: 'A', tempo: 130 };
     expect(withinOptions({ ...settings, level: 'intermediate' })).toEqual({ ...settings, level: 'intermediate' });
     expect(withinOptions(settings)).toEqual({ ...settings, tempo: 90 });
+  });
+});
+
+describe('settingsChanged', () => {
+  it('依面板的順序列出不同的設定', () => {
+    const wanted = { ...DEFAULT_SETTINGS, position: 'fret7', chordVoicing: 'barre', key: 'C', tempo: 130 } as const;
+    expect(settingsChanged(wanted, withinOptions(wanted))).toEqual(['chordVoicing', 'position', 'key', 'tempo']);
+    expect(settingsChanged(DEFAULT_SETTINGS, withinOptions(DEFAULT_SETTINGS))).toEqual([]);
   });
 });
 

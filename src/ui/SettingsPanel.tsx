@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { optionsFor, withinOptions, type ExerciseSettings } from '../application/exerciseStudio';
+import { optionsFor, settingsChanged, withinOptions, type ExerciseSettings } from '../application/exerciseStudio';
+import { AdjustedNotice } from './AdjustedNotice';
 import { ChoiceGroup } from './ChoiceGroup';
 import { RecallForm } from './RecallForm';
 import { useHotkeys } from './useHotkeys';
@@ -24,10 +25,20 @@ interface SettingsPanelProps {
 /** 設定只留在這裡，按下「產生練習曲」才送出，避免練到一半譜被換掉。 */
 export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
   const [settings, setSettings] = useState(initial);
+  /** 最近一次改設定時想要的組合；其中不能用的會被換掉，用來提示改了哪些 */
+  const [wanted, setWanted] = useState(initial);
   const tempoId = useId();
   const options = optionsFor(settings.genre, settings.level, settings);
-  const change = (changed: Partial<ExerciseSettings>) => setSettings(withinOptions({ ...settings, ...changed }));
-  const generateNew = () => onGenerate(settings);
+  const change = (changed: Partial<ExerciseSettings>) => {
+    const next = { ...settings, ...changed };
+    setWanted(next);
+    setSettings(withinOptions(next));
+  };
+  const generate = (seed?: number) => {
+    setWanted(settings);
+    onGenerate(settings, ...(seed === undefined ? [] : [seed]));
+  };
+  const generateNew = () => generate();
   useHotkeys({ n: generateNew, N: generateNew });
 
   return (
@@ -47,17 +58,21 @@ export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
           labelOf={(genre) => GENRE_LABELS[genre]}
           onChange={(genre) => change({ genre })}
         />
-        <ChoiceGroup
-          legend="程度"
-          options={options.levels}
-          value={settings.level}
-          labelOf={(level) => LEVEL_LABELS[level]}
-          onChange={(level) => change({ level })}
-        />
+        <div>
+          <ChoiceGroup
+            legend="程度"
+            options={options.levels}
+            value={settings.level}
+            labelOf={(level) => LEVEL_LABELS[level]}
+            onChange={(level) => change({ level })}
+          />
+          <AdjustedNotice before={wanted} after={settings} changed={settingsChanged(wanted, settings)} />
+        </div>
         <div>
           <SelectField
             label="和弦按法"
             options={options.chordVoicings}
+            locked={options.locked.chordVoicings}
             value={settings.chordVoicing}
             labelOf={(voicing) => CHORD_VOICING_LABELS[voicing]}
             onChange={(chordVoicing) => change({ chordVoicing })}
@@ -72,6 +87,7 @@ export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
           <SelectField
             label="把位"
             options={options.positions}
+            locked={options.locked.positions}
             value={settings.position}
             labelOf={(position) => POSITION_LABELS[position]}
             onChange={(position) => change({ position })}
@@ -79,6 +95,7 @@ export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
           <SelectField
             label="旋律目標"
             options={options.melodyGoals}
+            locked={options.locked.melodyGoals}
             value={settings.melodyGoal}
             labelOf={(goal) => MELODY_GOAL_LABELS[goal]}
             onChange={(melodyGoal) => change({ melodyGoal })}
@@ -115,7 +132,7 @@ export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
           產生練習曲
         </button>
       </form>
-      <RecallForm onRecall={(seed) => onGenerate(settings, seed)} />
+      <RecallForm onRecall={generate} />
     </div>
   );
 }

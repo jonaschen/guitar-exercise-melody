@@ -10,6 +10,7 @@ export interface LevelLimits {
   melodyGoals: readonly ExerciseRequest['melodyGoal'][];
 }
 
+/** 由低到高排列。 */
 export const LEVELS: Partial<Record<LevelId, LevelLimits>> = {
   beginner: {
     tempo: { min: 60, max: 90 },
