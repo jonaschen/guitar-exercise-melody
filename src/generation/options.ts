@@ -1,4 +1,5 @@
-import type { GenreId, LevelId } from '../domain/exercise';
+import type { ChordColor, ChordVoicing, GenreId, LevelId } from '../domain/exercise';
+import { harmonyFor, type ChordGoals } from './chordGoals';
 import { GENRES } from './genres';
 import { playableProgressions } from './harmonyGenerator';
 import { LEVELS } from './levels';
@@ -10,22 +11,36 @@ const COMMON_KEYS = ['C', 'G', 'D', 'A', 'E'];
 export interface ExerciseOptions {
   genres: GenreId[];
   levels: LevelId[];
+  chordVoicings: readonly ChordVoicing[];
+  chordColors: readonly ChordColor[];
+  /** 隨和弦按法與色彩改變 */
   keys: string[];
   tempo: { min: number; max: number };
   barCounts: readonly number[];
 }
 
-export function optionsFor(genreId: GenreId, levelId: LevelId): ExerciseOptions {
+/** 沒指定按法或色彩、或指定的不能選時，以第一個可選的計算。 */
+export function optionsFor(genreId: GenreId, levelId: LevelId, wanted: Partial<ChordGoals> = {}): ExerciseOptions {
   const genre = GENRES[genreId];
   const level = LEVELS[levelId];
   if (!genre || !level) throw new RangeError(`尚未提供：${genreId}、${levelId}`);
-  const { progressions, barCounts } = genre;
-  const { shapes, tempo } = level;
+  const { barCounts, chordColors } = genre;
+  const { tempo, chordVoicings } = level;
+  const harmony = harmonyFor(genre, {
+    chordVoicing: chosen(chordVoicings, wanted.chordVoicing),
+    chordColor: chosen(chordColors, wanted.chordColor),
+  });
   return {
     genres: Object.keys(GENRES) as GenreId[],
     levels: Object.keys(LEVELS) as LevelId[],
-    keys: COMMON_KEYS.filter((key) => playableProgressions({ key, progressions, shapes }).length > 0),
+    chordVoicings,
+    chordColors,
+    keys: COMMON_KEYS.filter((key) => playableProgressions({ key, ...harmony }).length > 0),
     tempo,
     barCounts,
   };
 }
+
+/** 想要的項目能選就用它，否則用第一個可選的。 */
+export const chosen = <T>(options: readonly T[], wanted: T | undefined): T =>
+  wanted !== undefined && options.includes(wanted) ? wanted : options[0]!;

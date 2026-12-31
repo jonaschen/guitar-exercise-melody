@@ -13,6 +13,7 @@ export const pop: GenreProfile = {
     [I, V, vi, IV],
     [I, IV, V, I],
   ],
+  chordColors: ['triad', 'seventh'],
   scale: [0, 2, 4, 7, 9], // 大調五聲
   passingTones: [],
   chordToneBeats: [0],

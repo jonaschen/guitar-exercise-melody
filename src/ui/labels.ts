@@ -1,10 +1,13 @@
 import type { Part } from '../application/mixer';
 import type { CountStyle } from '../application/countGuide';
 import type { MetronomeMode } from '../application/practice';
-import type { ExerciseRequest, GenreId, LevelId } from '../domain/exercise';
+import { optionsFor } from '../application/exerciseStudio';
+import type { ChordColor, ChordVoicing, ExerciseRequest, GenreId, LevelId } from '../domain/exercise';
 
 export const GENRE_LABELS: Record<GenreId, string> = { pop: '流行', blues: '藍調', jazz: '爵士' };
 export const LEVEL_LABELS: Record<LevelId, string> = { beginner: '初階', intermediate: '中階' };
+export const CHORD_VOICING_LABELS: Record<ChordVoicing, string> = { open: '開放', barre: '封閉' };
+export const CHORD_COLOR_LABELS: Record<ChordColor, string> = { triad: '三和弦', seventh: '七和弦' };
 export const PART_LABELS: Record<Part, string> = {
   melody: '旋律',
   chords: '和弦',
@@ -26,13 +29,21 @@ const keyLabel = (genre: GenreId, key: string) => (genre === 'blues' ? `${key} �
 export const barCountLabel = (barCount: number) => `${barCount} 小節`;
 export const tempoLabel = (tempo: number) => `${tempo} BPM`;
 
-/** 目前這首曲子的設定，例如「流行・初階・G 大調・80 BPM・4 小節・編號 77」。 */
-export const describeExercise = ({ genre, level, key, tempo, barCount, seed }: ExerciseRequest) =>
-  [
+/**
+ * 目前這首曲子的設定，例如「流行・初階・G 大調・80 BPM・4 小節・編號 77」。
+ * 找回曲子要用相同的設定，所以和弦按法與色彩和預設不同時也要寫出來。
+ */
+export function describeExercise(request: ExerciseRequest): string {
+  const { genre, level, chordVoicing, chordColor, key, tempo, barCount, seed } = request;
+  const { chordVoicings, chordColors } = optionsFor(genre, level);
+  return [
     GENRE_LABELS[genre],
     LEVEL_LABELS[level],
+    ...(chordVoicing === chordVoicings[0] ? [] : [`${CHORD_VOICING_LABELS[chordVoicing]}和弦`]),
+    ...(chordColor === chordColors[0] ? [] : [CHORD_COLOR_LABELS[chordColor]]),
     keyLabel(genre, key),
     tempoLabel(tempo),
     barCountLabel(barCount),
     `編號 ${seed}`,
   ].join('・');
+}

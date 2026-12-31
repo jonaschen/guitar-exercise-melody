@@ -1,9 +1,10 @@
-import { assert, constant, constantFrom, integer, property, record } from 'fast-check';
+import { assert, constant, constantFrom, integer, property, record, tuple } from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { DrumPiece, Exercise, ExerciseRequest, GenreId, LevelId, MelodyEvent } from '../domain/exercise';
 import { findViolations } from '../domain/exerciseRules';
 import { chordTones, majorScale, parseChord, pitchClassOf } from '../domain/harmony';
 import { durationOf } from '../domain/time';
+import { BARRE_CHORDS } from './barreChords';
 import { generateExercise } from './generateExercise';
 import { GENRES } from './genres';
 import { optionsFor } from './options';
@@ -22,8 +23,10 @@ const REQUEST: ExerciseRequest = {
 };
 const SEEDS = Array.from({ length: 50 }, (_, seed) => seed);
 
+/** 沒指定和弦色彩時，藍調與爵士用固定的七和弦。 */
 function generate(change: Partial<ExerciseRequest> = {}): Exercise {
-  const result = generateExercise({ ...REQUEST, ...change });
+  const chordColor = (change.genre ?? 'pop') === 'pop' ? 'triad' : 'seventh';
+  const result = generateExercise({ ...REQUEST, chordColor, ...change });
   if (!result.ok) throw new Error(result.reason);
   return result.exercise;
 }
@@ -44,15 +47,23 @@ const COMBINATIONS = (Object.keys(GENRES) as GenreId[]).flatMap((genre) =>
 
 /** 每個曲風與程度都跑同一套；新增曲風時自動套用。 */
 describe.each(COMBINATIONS)('GenreProfile 契約：%s、%s', (genre, level) => {
-  const { keys, barCounts, tempo } = optionsFor(genre, level);
-  const anyRequest = record({
-    genre: constant(genre),
-    level: constant(level),
-    key: constantFrom(...keys),
-    tempo: integer(tempo),
-    barCount: constantFrom(...barCounts),
-    seed: integer(),
-  });
+  const { keys, barCounts, tempo, chordVoicings, chordColors } = optionsFor(genre, level);
+  // 可選的調隨按法與色彩改變，所以三項一起列出
+  const harmonies = chordVoicings.flatMap((chordVoicing) =>
+    chordColors.flatMap((chordColor) =>
+      optionsFor(genre, level, { chordVoicing, chordColor }).keys.map((key) => ({ chordVoicing, chordColor, key })),
+    ),
+  );
+  const anyRequest = tuple(
+    constantFrom(...harmonies),
+    record({
+      genre: constant(genre),
+      level: constant(level),
+      tempo: integer(tempo),
+      barCount: constantFrom(...barCounts),
+      seed: integer(),
+    }),
+  ).map(([harmony, others]) => ({ ...harmony, ...others }));
   const forAnyRequest = (check: (exercise: Exercise, change: Partial<ExerciseRequest>) => void) =>
     // 固定 fast-check 自己的 seed，測試結果才能重現
     assert(property(anyRequest, (change) => check(generate(change), change)), { numRuns: 300, seed: 20261229 });
@@ -173,6 +184,33 @@ describe('generateExercise：中階', () => {
       return pitches.slice(1).map((pitch, index) => Math.abs(pitch - pitches[index]!));
     });
     expect(Math.max(...leaps)).toBeGreaterThan(7);
+  });
+});
+
+describe('generateExercise：和弦按法與色彩', () => {
+  const symbols = (change: Partial<ExerciseRequest>) =>
+    new Set(SEEDS.map((seed) => generate({ ...change, seed }).bars.map(({ chords }) => chords[0]!.symbol).join(' ')));
+
+  it('流行的七和弦使用調內的七音，第五級是屬七和弦', () => {
+    expect(symbols({ chordColor: 'seventh' })).toEqual(new Set(['Gmaj7 D7 Em7 Cmaj7', 'Gmaj7 Cmaj7 D7 Gmaj7']));
+    expect(symbols({ chordColor: 'seventh', key: 'C' })).toContain('Cmaj7 G7 Am7 Fmaj7');
+    expect(symbols({ chordColor: 'triad' })).toEqual(new Set(['G D Em C', 'G C D G']));
+  });
+
+  it.each(Object.keys(GENRES) as GenreId[])('%s：選封閉和弦時，每個和弦都用封閉按法，沒有空弦', (genre) => {
+    const { chordColors } = optionsFor(genre, 'intermediate');
+    const { barCounts } = optionsFor(genre, 'intermediate');
+    for (const chordColor of chordColors) {
+      const { keys } = optionsFor(genre, 'intermediate', { chordVoicing: 'barre', chordColor });
+      expect(keys).toEqual(['C', 'G', 'D', 'A', 'E']);
+      for (const key of keys) {
+        const song = generate({ genre, level: 'intermediate', key, chordColor, chordVoicing: 'barre', barCount: barCounts[0]! });
+        for (const { symbol, voicing } of song.bars.flatMap(({ chords }) => chords)) {
+          expect(Object.values(voicing), symbol).not.toContain(0);
+          expect(BARRE_CHORDS.map((shape) => shape.voicing)).toContain(voicing);
+        }
+      }
+    }
   });
 });
 
@@ -331,15 +369,15 @@ describe('generateExercise：無法產生', () => {
     ['開放和弦彈不了的調', { key: 'E' }, 'E'],
     ['不是調的名稱', { key: 'H' }, 'H'],
     ['初階不能用封閉和弦', { chordVoicing: 'barre' as const }, '和弦按法'],
-    ['尚未提供的和弦色彩', { chordColor: 'seventh' as const }, '和弦色彩'],
+    ['藍調固定七和弦', { genre: 'blues' as const, key: 'E', barCount: 12, chordColor: 'triad' as const }, '和弦色彩'],
     ['初階只有開放把位', { position: 'fret5' as const }, '把位'],
     ['尚未提供的旋律目標', { melodyGoal: 'legato' as const }, '旋律目標'],
     ['速度超出初階範圍', { tempo: 120 }, '60–90'],
     ['速度超出中階範圍', { level: 'intermediate' as const, tempo: 141 }, '60–140'],
     ['小節數不符', { barCount: 5 }, '4、8'],
-    ['藍調固定 12 小節', { genre: 'blues' as const, key: 'E' }, '12'],
-    ['藍調沒有開放按法的調', { genre: 'blues' as const, key: 'G', barCount: 12 }, 'G'],
-    ['爵士沒有開放按法的調', { genre: 'jazz' as const, key: 'A' }, 'A'],
+    ['藍調固定 12 小節', { genre: 'blues' as const, key: 'E', chordColor: 'seventh' as const }, '12'],
+    ['藍調沒有開放按法的調', { genre: 'blues' as const, key: 'G', barCount: 12, chordColor: 'seventh' as const }, 'G'],
+    ['爵士沒有開放按法的調', { genre: 'jazz' as const, key: 'A', chordColor: 'seventh' as const }, 'A'],
   ])('%s：回傳原因，不會丟出例外', (_name, change, mentioned) => {
     const result = generateExercise({ ...REQUEST, ...change });
     expect(result).toEqual({ ok: false, reason: expect.stringContaining(mentioned) as string });

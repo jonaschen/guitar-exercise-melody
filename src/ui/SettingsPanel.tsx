@@ -3,7 +3,15 @@ import { optionsFor, withinOptions, type ExerciseSettings } from '../application
 import { ChoiceGroup } from './ChoiceGroup';
 import { RecallForm } from './RecallForm';
 import { useHotkeys } from './useHotkeys';
-import { barCountLabel, GENRE_LABELS, LEVEL_LABELS, tempoLabel } from './labels';
+import {
+  barCountLabel,
+  CHORD_COLOR_LABELS,
+  CHORD_VOICING_LABELS,
+  GENRE_LABELS,
+  LEVEL_LABELS,
+  tempoLabel,
+} from './labels';
+import { SelectField } from './SelectField';
 
 interface SettingsPanelProps {
   initial: ExerciseSettings;
@@ -15,7 +23,7 @@ interface SettingsPanelProps {
 export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
   const [settings, setSettings] = useState(initial);
   const tempoId = useId();
-  const options = optionsFor(settings.genre, settings.level);
+  const options = optionsFor(settings.genre, settings.level, settings);
   const change = (changed: Partial<ExerciseSettings>) => setSettings(withinOptions({ ...settings, ...changed }));
   const generateNew = () => onGenerate(settings);
   useHotkeys({ n: generateNew, N: generateNew });
@@ -44,6 +52,22 @@ export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
           labelOf={(level) => LEVEL_LABELS[level]}
           onChange={(level) => change({ level })}
         />
+        <div>
+          <SelectField
+            label="和弦按法"
+            options={options.chordVoicings}
+            value={settings.chordVoicing}
+            labelOf={(voicing) => CHORD_VOICING_LABELS[voicing]}
+            onChange={(chordVoicing) => change({ chordVoicing })}
+          />
+          <SelectField
+            label="和弦色彩"
+            options={options.chordColors}
+            value={settings.chordColor}
+            labelOf={(color) => CHORD_COLOR_LABELS[color]}
+            onChange={(chordColor) => change({ chordColor })}
+          />
+        </div>
         <ChoiceGroup
           legend="調"
           options={options.keys}

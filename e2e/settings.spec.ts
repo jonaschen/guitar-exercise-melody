@@ -67,6 +67,12 @@ test('只用鍵盤就能改設定並產生', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(focused).toHaveAccessibleName('初階');
   await page.keyboard.press('Tab');
+  await expect(focused).toHaveAccessibleName('和弦按法');
+  await page.keyboard.press('Tab');
+  await expect(focused).toHaveAccessibleName('和弦色彩');
+  await page.keyboard.press('ArrowDown');
+  await expect(focused).toHaveValue('seventh');
+  await page.keyboard.press('Tab');
   await page.keyboard.press('ArrowRight');
   await expect(focused).toHaveAccessibleName('D');
   await page.keyboard.press('Tab');
@@ -78,7 +84,7 @@ test('只用鍵盤就能改設定並產生', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(focused).toHaveAccessibleName('產生練習曲');
   await page.keyboard.press('Enter');
-  await expect(summary(page)).toHaveText(/^流行・初階・D 大調・79 BPM・8 小節・編號 \d+$/);
+  await expect(summary(page)).toHaveText(/^流行・初階・七和弦・D 大調・79 BPM・8 小節・編號 \d+$/);
 });
 
 test('播放中產生新曲會停止播放，之後可以播放新曲', async ({ page }) => {

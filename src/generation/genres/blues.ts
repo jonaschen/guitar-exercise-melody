@@ -10,6 +10,7 @@ export const blues: GenreProfile = {
   feel: 'swing',
   barCounts: [12],
   progressions: [[I, I, I, I, IV, IV, I, I, V, IV, I, V]],
+  chordColors: ['seventh'],
   scale: [0, 3, 5, 7, 10], // 小調五聲
   passingTones: [6], // b5，與上面合起來就是藍調音階；停在這個音上會像彈錯
   chordToneBeats: [0],

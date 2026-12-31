@@ -27,23 +27,27 @@ describe('optionsFor', () => {
   it('中階的速度是 60–140，調與長度和初階相同', () => {
     for (const genre of options.genres) {
       const beginner = optionsFor(genre, 'beginner');
-      expect(optionsFor(genre, 'intermediate')).toEqual({ ...beginner, tempo: { min: 60, max: 140 } });
+      expect(optionsFor(genre, 'intermediate')).toEqual({
+        ...beginner,
+        tempo: { min: 60, max: 140 },
+        chordVoicings: ['open', 'barre'],
+      });
     }
   });
 
   it.each(options.genres.flatMap((genre) => levels.map((level) => [genre, level] as const)))('%s、%s：列出的每一種組合都能產生，速度包含頭尾', (genre, level) => {
-    const options = optionsFor(genre, level);
-    for (const key of options.keys) {
+    const { chordVoicings, chordColors, ...options } = optionsFor(genre, level);
+    const chords = chordVoicings.flatMap((chordVoicing) => chordColors.map((chordColor) => ({ chordVoicing, chordColor })));
+    const harmonies = chords.flatMap((chord) => optionsFor(genre, level, chord).keys.map((key) => ({ ...chord, key })));
+    for (const harmony of harmonies) {
       for (const barCount of options.barCounts) {
         for (const tempo of [options.tempo.min, options.tempo.max]) {
           const result = generateExercise({
             genre,
             level,
-            key,
+            ...harmony,
             tempo,
             barCount,
-            chordVoicing: 'open',
-            chordColor: 'triad',
             position: 'open',
             melodyGoal: 'none',
             seed: 1,
@@ -52,6 +56,23 @@ describe('optionsFor', () => {
         }
       }
     }
+  });
+
+  it('和弦按法：初階只有開放，中階加上封閉；和弦色彩：流行兩種，藍調與爵士固定七和弦', () => {
+    expect(options.chordVoicings).toEqual(['open']);
+    expect(options.chordColors).toEqual(['triad', 'seventh']);
+    for (const genre of ['blues', 'jazz'] as const) {
+      expect(optionsFor(genre, 'intermediate')).toMatchObject({ chordVoicings: ['open', 'barre'], chordColors: ['seventh'] });
+    }
+  });
+
+  it('可選的調隨按法與色彩改變；指定的項目不能選時，以第一個可選的計算', () => {
+    const keysWith = (level: 'beginner' | 'intermediate', chords: Parameters<typeof optionsFor>[2]) =>
+      optionsFor('pop', level, chords).keys;
+    expect(keysWith('beginner', { chordVoicing: 'open', chordColor: 'seventh' })).toEqual(['C', 'G', 'D', 'A']);
+    expect(keysWith('intermediate', { chordVoicing: 'barre', chordColor: 'triad' })).toEqual(['C', 'G', 'D', 'A', 'E']);
+    expect(keysWith('beginner', { chordVoicing: 'barre', chordColor: 'triad' })).toEqual(['G', 'D', 'A']);
+    expect(optionsFor('blues', 'beginner', { chordVoicing: 'open', chordColor: 'triad' }).keys).toEqual(['D', 'A', 'E']);
   });
 
   it('沒有的曲風會說明', () => {

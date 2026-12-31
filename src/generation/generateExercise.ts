@@ -9,6 +9,7 @@ import { findViolations } from '../domain/exerciseRules';
 import type { FretPosition, MidiPitch } from '../domain/fretboard';
 import { chordSymbol } from '../domain/harmony';
 import { inSequence } from '../domain/time';
+import { harmonyFor } from './chordGoals';
 import { solveFingering } from './fingeringSolver';
 import type { GenreProfile, RhythmPattern } from './genreProfile';
 import { GENRES } from './genres';
@@ -48,19 +49,19 @@ const failure = (reason: string): GenerationResult => ({ ok: false, reason });
 function findConflict(request: ExerciseRequest, genre: GenreProfile, limits: LevelLimits): string | null {
   const { tempo, barCount, key } = request;
   if (!limits.chordVoicings.includes(request.chordVoicing)) return '這個程度不能選這種和弦按法';
-  if (!limits.chordColors.includes(request.chordColor)) return '這個程度不能選這種和弦色彩';
+  if (!genre.chordColors.includes(request.chordColor)) return '這個曲風不能選這種和弦色彩';
   if (!limits.positions.includes(request.position)) return '這個程度不能選這個把位';
   if (!limits.melodyGoals.includes(request.melodyGoal)) return '這個程度不能選這種旋律目標';
   if (tempo < limits.tempo.min || tempo > limits.tempo.max) {
     return `這個程度的速度範圍是 ${limits.tempo.min}–${limits.tempo.max} BPM`;
   }
   if (!genre.barCounts.includes(barCount)) return `這個曲風的小節數可以是 ${genre.barCounts.join('、')}`;
-  return hasPlayableProgression(key, genre, limits) ? null : `${key} 調沒有可用的和弦進行`;
+  return hasPlayableProgression(request, genre) ? null : `${key} 調沒有可用的和弦進行`;
 }
 
-function hasPlayableProgression(key: string, { progressions }: GenreProfile, { shapes }: LevelLimits): boolean {
+function hasPlayableProgression(request: ExerciseRequest, genre: GenreProfile): boolean {
   try {
-    return playableProgressions({ key, progressions, shapes }).length > 0;
+    return playableProgressions({ key: request.key, ...harmonyFor(genre, request) }).length > 0;
   } catch {
     return false; // 不是調的名稱
   }
@@ -69,12 +70,12 @@ function hasPlayableProgression(key: string, { progressions }: GenreProfile, { s
 function compose(
   request: ExerciseRequest,
   genre: GenreProfile,
-  { shapes, maxLeap }: LevelLimits,
+  { maxLeap }: LevelLimits,
   random: Random,
 ): Exercise | null {
   const { key, barCount } = request;
   const frets = POSITION_FRETS[request.position];
-  const harmony = generateHarmony({ key, barCount, progressions: genre.progressions, shapes }, random);
+  const harmony = generateHarmony({ key, barCount, ...harmonyFor(genre, request) }, random);
   const rhythm = generateRhythm(barCount, genre.rhythms[request.level], random);
   const chords = harmony.map(({ chord }) => chord);
   const { scale, passingTones, chordToneBeats } = genre;
