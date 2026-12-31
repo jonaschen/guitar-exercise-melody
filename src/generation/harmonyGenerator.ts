@@ -25,6 +25,13 @@ export function playableProgressions({
   );
 }
 
+/** 這個調的進行中用得到的和弦，不重複，由第一級開始。 */
+export function playableChords(options: Omit<HarmonyOptions, 'form' | 'bridge'>): ChordShape[] {
+  const scale = majorScale(options.key);
+  const degrees = playableProgressions(options).flat().sort((a, b) => a.degree - b.degree);
+  return [...new Set(degrees.map((degreeChord) => findShape(toChord(degreeChord, scale), options.shapes)!))];
+}
+
 /** 每小節一個和弦；小節數比進行長時，重複同一個進行，B 段則用自己的進行。 */
 export function generateHarmony(options: HarmonyOptions, random: Random): ChordShape[] {
   const playable = playableProgressions(options);

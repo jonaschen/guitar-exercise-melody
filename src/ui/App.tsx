@@ -1,19 +1,22 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import './app.css';
-import { DEFAULT_SETTINGS, type ExerciseStudio } from '../application/exerciseStudio';
+import { DEFAULT_SETTINGS, type ExerciseSettings, type ExerciseStudio } from '../application/exerciseStudio';
 import type { CountGuide } from '../application/countGuide';
+import type { Exercise } from '../domain/exercise';
 import type { FeelGuide } from '../application/feelGuide';
 import type { Mixer } from '../application/mixer';
 import type { NotationView } from '../application/notation';
+import type { PhraseBook } from '../application/phraseBook';
 import type { Transport } from '../application/ports';
 import { effectiveTempo } from '../application/practice';
 import { CountInControl } from './CountInControl';
 import { CountStyleControl } from './CountStyleControl';
-import { describeExercise } from './labels';
+import { describeExercise, describePhrase } from './labels';
 import { LoopControl } from './LoopControl';
 import { MetronomeControl } from './MetronomeControl';
 import { MixerPanel } from './MixerPanel';
 import { NotationControl } from './NotationControl';
+import { PhrasePanel } from './PhrasePanel';
 import { PlaybackBar } from './PlaybackBar';
 import { ScorePanel } from './ScorePanel';
 import { SettingsPanel } from './SettingsPanel';
@@ -28,13 +31,16 @@ interface AppProps {
   feel: FeelGuide;
   counting: CountGuide;
   notation: NotationView;
+  phrases: PhraseBook;
 }
 
-export function App({ scoreSurface, studio, transport, mixer, feel, counting, notation }: AppProps) {
+export function App({ scoreSurface, studio, transport, mixer, feel, counting, notation, phrases }: AppProps) {
   const { exercise, problem } = useSyncExternalStore(
     (listener) => studio.onStateChange(listener),
     () => studio.getState(),
   );
+  /** 面板上目前選的設定，只在演奏段落時讀取 */
+  const settings = useRef<ExerciseSettings>(DEFAULT_SETTINGS);
   const [speed, setSpeed] = useState(1);
   const { tempo } = exercise?.request ?? DEFAULT_SETTINGS;
   return (
@@ -42,13 +48,20 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
       <main>
         <h1>吉他練習曲產生器</h1>
         <div className="workspace">
-          <SettingsPanel initial={DEFAULT_SETTINGS} onGenerate={(settings, seed) => studio.generate(settings, seed)} />
+          <SettingsPanel
+            initial={DEFAULT_SETTINGS}
+            onGenerate={(chosen, seed) => studio.generate(chosen, seed)}
+            onChange={(chosen) => {
+              settings.current = chosen;
+            }}
+          />
           <div>
             <div className="title-row">
-              {exercise && <h2>{describeExercise(exercise.request)}</h2>}
+              {exercise && <h2>{titleOf(exercise)}</h2>}
               <CountStyleControl onChange={(style) => counting.setStyle(style)} />
               <NotationControl onChange={(shown) => notation.setNotations(shown)} />
             </div>
+            <PhrasePanel book={phrases} onShow={(phrase) => studio.showPhrase(phrase, settings.current)} />
             {problem && <p role="alert">無法產生練習曲：{problem}</p>}
             <PlaybackBar
               transport={transport}
@@ -81,3 +94,6 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
     </>
   );
 }
+
+const titleOf = ({ phraseName, request }: Exercise) =>
+  phraseName === undefined ? describeExercise(request) : describePhrase(phraseName, request);

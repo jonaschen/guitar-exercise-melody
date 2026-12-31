@@ -62,6 +62,10 @@ export const SETTING_LABELS: Record<
   barCount: { name: '長度', valueOf: ({ barCount }) => barCountLabel(barCount) },
 };
 
+/** 目前練的是使用者的段落時，不需要編號，寫出段落的名稱。 */
+export const describePhrase = (name: string, { genre, key, tempo, barCount }: ExerciseRequest): string =>
+  [`我的段落「${name}」`, GENRE_LABELS[genre], keyLabel(genre, key), tempoLabel(tempo), barCountLabel(barCount)].join('・');
+
 /**
  * 目前這首曲子的設定，例如「流行・初階・G 大調・80 BPM・4 小節・編號 77」。
  * 找回曲子要用相同的設定，所以按法、色彩、把位與旋律目標和預設不同時也要寫出來。

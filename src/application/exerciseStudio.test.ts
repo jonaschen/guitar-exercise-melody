@@ -55,6 +55,17 @@ describe('ExerciseStudio', () => {
     expect(studio.getState()).toEqual({ exercise: shown[0], problem: expect.stringContaining('把位') as string });
   });
 
+  it('改練使用者的段落，用同樣的設定伴奏；彈不到時保留原本的譜', () => {
+    const { studio, shown } = setUp();
+    const pitch = { degree: 5, alter: 0, octave: 0 } as const;
+    const value = { base: 2, dotted: false, triplet: false } as const;
+    studio.showPhrase({ id: 1, name: '副歌', notes: [{ value, pitch }, { value, pitch: null }] }, { ...DEFAULT_SETTINGS, key: 'D' });
+    expect(shown[1]).toMatchObject({ phraseName: '副歌', request: { key: 'D', barCount: 1 } });
+    studio.showPhrase({ id: 1, name: '太寬', notes: [-1, 1].map((octave) => ({ value, pitch: { ...pitch, degree: octave < 0 ? 1 : 7, octave: octave as 1 } })) }, DEFAULT_SETTINGS);
+    expect(shown).toHaveLength(2);
+    expect(studio.getState()).toEqual({ exercise: shown[1], problem: expect.stringContaining('音域太寬') as string });
+  });
+
   it('狀態改變時通知，取消後不再通知；沒改變時回傳同一個物件', () => {
     const { studio } = setUp();
     const listener = vi.fn();

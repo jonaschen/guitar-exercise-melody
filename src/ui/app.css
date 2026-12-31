@@ -282,3 +282,118 @@ h2 {
   border: 1px solid #1f5fbf;
   border-radius: 6px;
 }
+
+.phrase-panel {
+  margin-bottom: 8px;
+}
+
+.phrase-panel[open] {
+  padding: 0 12px 12px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+}
+
+/* 標題和選項排在同一行，少佔一點高度，樂譜才不會被推太遠 */
+.phrase-panel .choice-group legend {
+  float: left;
+  margin-right: 12px;
+  line-height: 44px;
+}
+
+.phrase-panel .choice-group {
+  gap: 0 12px;
+}
+
+.phrase-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+}
+
+.phrase-row[role='group'],
+form.phrase-row {
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.phrase-row input[type='text'] {
+  box-sizing: border-box;
+  width: 160px;
+  height: 44px;
+  padding: 0 8px;
+  font: inherit;
+}
+
+button.small {
+  min-width: 44px;
+}
+
+.phrase-list,
+.phrase-bars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phrase-list li {
+  display: flex;
+}
+
+.phrase-list [aria-pressed='true'] {
+  font-weight: 600;
+}
+
+.phrase-bars {
+  gap: 12px 0;
+  margin-bottom: 4px;
+  font-size: 1.25rem;
+}
+
+.phrase-bars li {
+  display: flex;
+  gap: 10px;
+  padding: 4px 12px;
+  border-right: 1px solid #1f2328;
+}
+
+.phrase-note sup {
+  font-size: 0.6em;
+  line-height: 0;
+}
+
+.phrase-note .digit {
+  position: relative;
+  display: inline-block;
+}
+
+.phrase-note .high::before,
+.phrase-note .low::before {
+  position: absolute;
+  left: 0.28em; /* 數字的中間；附點在右邊，所以不取整體的中間 */
+  width: 4px;
+  height: 4px;
+  content: '';
+  background: currentcolor;
+  border-radius: 50%;
+  transform: translateX(-50%);
+}
+
+.phrase-note .high::before {
+  top: 0;
+}
+
+.phrase-note .low::before {
+  bottom: -9px;
+}
+
+.phrase-note.base-8 .digit {
+  border-bottom: 1px solid;
+}
+
+.phrase-note.base-16 .digit {
+  border-bottom: 4px double;
+}

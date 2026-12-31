@@ -2,8 +2,10 @@ import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
 import { applyNotations } from '../../src/adapters/alphatab/melodyNotations';
 import { toAlphaTex, TRACK } from '../../src/adapters/alphatab/toAlphaTex';
+import type { PhraseNote, PhrasePitch } from '../../src/domain/phrase';
 import type { Exercise } from '../../src/domain/exercise';
 import { generateExercise } from '../../src/generation/generateExercise';
+import { phraseExercise } from '../../src/generation/phraseExercise';
 import { optionsFor } from '../../src/generation/options';
 
 /** 調的主音，實音，落在 C3–B3；簡譜的「1」不加點時就是這個音（記譜為 C4–B4）。 */
@@ -63,5 +65,22 @@ describe('簡譜', () => {
       const events = result.exercise.bars.flatMap(({ melody }) => melody);
       expect(readPitches(svg, TONICS[key]!)).toEqual(events.map((event) => (event.kind === 'note' ? event.pitch : null)));
     }
+  });
+
+  it.each([...new Set(cases.map(({ key }) => key))])('使用者的段落（%s 調）：輸入的 1–7、升降與八度，在簡譜上讀回來都相同', (key) => {
+    const value = { base: 8, dotted: false, triplet: false } as const;
+    const pitches: PhrasePitch[] = ([1, 2, 3, 4, 5, 6, 7] as const).map((degree) => ({ degree, alter: 0, octave: 0 }));
+    pitches.push({ degree: 7, alter: -1, octave: 0 }, { degree: 4, alter: 1, octave: 0 }, { degree: 3, alter: -1, octave: 0 }, { degree: 1, alter: 0, octave: 0 });
+    const notes = [...pitches.map((pitch) => ({ value, pitch })), ...Array(5).fill({ value, pitch: null }) as PhraseNote[]];
+    const result = phraseExercise({ id: 1, name: '', notes }, {
+      genre: key === 'C' ? 'jazz' : key === 'E' ? 'blues' : 'pop', level: 'beginner', key, position: 'open', tempo: 80,
+      chordVoicing: 'open', chordColor: key === 'C' || key === 'E' ? 'seventh' : 'triad', melodyGoal: 'none',
+    });
+    if (!result.ok) throw new Error(result.reason);
+    const svg = drawNumbered(result.exercise);
+    const read = readPitches(svg, TONICS[key]!);
+    const events = result.exercise.bars.flatMap(({ melody }) => melody);
+    expect(read).toEqual(events.map((event) => (event.kind === 'note' ? event.pitch : null)));
+    expect(svg.match(/&#5795[234];/g)).toEqual(['&#57952;', '&#57954;', '&#57952;']); // ♭7、♯4、♭3
   });
 });

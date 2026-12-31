@@ -8,6 +8,7 @@ const layers = {
   practice: { internal: ['domain'], packages: [] },
   application: { internal: ['domain', 'generation', 'practice'], packages: [] },
   'adapters/alphatab': { internal: ['application', 'domain'], packages: ['@coderline/alphatab'] },
+  'adapters/browser': { internal: ['application', 'domain'], packages: [] },
   ui: { internal: ['application', 'domain'], packages: ['react', 'react-dom'] },
 };
 
