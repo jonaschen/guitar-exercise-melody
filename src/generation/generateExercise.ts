@@ -69,13 +69,13 @@ function hasPlayableProgression(key: string, { progressions }: GenreProfile, { s
 function compose(
   request: ExerciseRequest,
   genre: GenreProfile,
-  { shapes, maxLeap, allowsValue }: LevelLimits,
+  { shapes, maxLeap }: LevelLimits,
   random: Random,
 ): Exercise | null {
   const { key, barCount } = request;
   const frets = POSITION_FRETS[request.position];
   const harmony = generateHarmony({ key, barCount, progressions: genre.progressions, shapes }, random);
-  const rhythm = generateRhythm(barCount, genre.rhythms, { allowsValue }, random);
+  const rhythm = generateRhythm(barCount, genre.rhythms[request.level], random);
   const chords = harmony.map(({ chord }) => chord);
   const { scale, passingTones, chordToneBeats } = genre;
   const melody = generateMelody({ key, scale, passingTones, chordToneBeats, chords, rhythm, frets, maxLeap }, random);

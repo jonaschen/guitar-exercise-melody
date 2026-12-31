@@ -27,6 +27,8 @@ const TASTE = {
   leap: 5,
   turnBack: 3,
   keepGoing: 0.3,
+  /** 比八分音符短的音之後最多跳幾個半音，太遠手跟不上 */
+  fastLeap: 5,
   /** 離音域中央多遠時開始變少，單位為半音 */
   spread: 6,
 } as const;
@@ -42,6 +44,7 @@ export function generateMelody(options: MelodyOptions, random: Random): (MidiPit
   const lastNote = rhythm.flat().filter(({ rest }) => !rest).length - 1;
 
   const played: MidiPitch[] = [];
+  let reach = maxLeap; // 由上一個音最多能走多遠
   let resolving = false; // 上一個音是經過音，這個音要走到隔壁
   const bars: (MidiPitch | null)[][] = [];
   for (const [bar, pattern] of rhythm.entries()) {
@@ -52,15 +55,14 @@ export function generateMelody(options: MelodyOptions, random: Random): (MidiPit
         pitches.push(null);
         continue;
       }
-      const canPass = isShortAndOffBeat(start, value) && pattern[index + 1]?.rest === false;
+      const canPass: boolean = !resolving && isShortAndOffBeat(start, value) && pattern[index + 1]?.rest === false;
       const targets =
         played.length === lastNote
           ? closingTones(chord, tonic)
           : chordToneBeats.includes(start)
             ? chord
             : [...scale, ...chord, ...(canPass ? passing : [])];
-      const reach: number = resolving ? 1 : maxLeap;
-      const weights = range.map((pitch) =>
+      const weights: number[] = range.map((pitch) =>
         targets.includes(pitch % 12) && fits(pitch, played, reach)
           ? preference(pitch, played, center) * chordToneWeight(chord.includes(pitch % 12), start)
           : 0,
@@ -69,6 +71,8 @@ export function generateMelody(options: MelodyOptions, random: Random): (MidiPit
       if (pitch === null) return null;
       played.push(pitch);
       resolving = passing.includes(pitch % 12) && !chord.includes(pitch % 12);
+      if (resolving) reach = 1;
+      else reach = durationOf(value) < TICKS_PER_QUARTER / 2 ? Math.min(TASTE.fastLeap, maxLeap) : maxLeap;
       pitches.push(pitch);
     }
     bars.push(pitches);

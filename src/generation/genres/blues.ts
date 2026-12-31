@@ -1,18 +1,10 @@
-import type { NoteValue } from '../../domain/time';
-import type { DegreeChord, GenreProfile, RhythmStep } from '../genreProfile';
+import type { DegreeChord, GenreProfile } from '../genreProfile';
+import { e, eighth, h, hr, q, qd, qr, quarter, t } from './notation';
 
 /** 藍調的 I、IV、V 都是屬七和弦。 */
 const I: DegreeChord = { degree: 1, quality: 'dominant7' };
 const IV: DegreeChord = { degree: 4, quality: 'dominant7' };
 const V: DegreeChord = { degree: 5, quality: 'dominant7' };
-
-const plain = (base: NoteValue['base']): NoteValue => ({ base, dotted: false, triplet: false });
-const [half, quarter, eighth] = [plain(2), plain(4), plain(8)];
-
-const note = (value: NoteValue): RhythmStep => ({ value, rest: false });
-const rest = (value: NoteValue): RhythmStep => ({ value, rest: true });
-const [h, q, e] = [note(half), note(quarter), note(eighth)];
-const [hr, qr] = [rest(half), rest(quarter)];
 
 export const blues: GenreProfile = {
   feel: 'swing',
@@ -22,17 +14,33 @@ export const blues: GenreProfile = {
   passingTones: [6], // b5，與上面合起來就是藍調音階；停在這個音上會像彈錯
   chordToneBeats: [0],
   rhythms: {
-    // 一句唱、一句留白，所以休止比流行多
-    phrase: [
-      [e, e, q, e, e, q],
-      [e, e, e, e, q, qr],
-      [q, e, e, q, qr],
-      [q, e, e, h],
-      [q, q, e, e, q],
-      [e, e, q, h],
-      [qr, e, e, q, q],
-    ],
-    ending: [[h, hr], [q, q, hr], [e, e, q, hr], [q, e, e, h]],
+    beginner: {
+      // 一句唱、一句留白，所以休止比流行多
+      phrase: [
+        [e, e, q, e, e, q],
+        [e, e, e, e, q, qr],
+        [q, e, e, q, qr],
+        [q, e, e, h],
+        [q, q, e, e, q],
+        [e, e, q, h],
+        [qr, e, e, q, q],
+      ],
+      ending: [[h, hr], [q, q, hr], [e, e, q, hr], [q, e, e, h]],
+    },
+    // 三連音只放在第 1、3 拍：第 2、4 拍的後半有搖擺鈸，兩者差一點點，聽起來會像沒對齊
+    intermediate: {
+      phrase: [
+        [t, t, t, q, e, e, q],
+        [t, t, t, q, q, qr],
+        [e, e, q, t, t, t, q],
+        [qr, e, e, t, t, t, q],
+        [t, t, t, e, e, h],
+        [qd, e, t, t, t, q],
+        [e, q, e, q, qr],
+        [e, q, e, t, t, t, q],
+      ],
+      ending: [[h, hr], [q, q, hr], [t, t, t, q, hr], [e, q, e, hr], [t, t, t, q, h]],
+    },
   },
   strum: [quarter, quarter, quarter, quarter],
   // 搖擺鈸敲「1、2 &、3、4 &」

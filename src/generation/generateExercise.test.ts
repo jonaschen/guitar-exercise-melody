@@ -1,6 +1,6 @@
 import { assert, constant, constantFrom, integer, property, record } from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { DrumPiece, Exercise, ExerciseRequest, GenreId } from '../domain/exercise';
+import type { DrumPiece, Exercise, ExerciseRequest, GenreId, LevelId, MelodyEvent } from '../domain/exercise';
 import { findViolations } from '../domain/exerciseRules';
 import { chordTones, majorScale, parseChord, pitchClassOf } from '../domain/harmony';
 import { durationOf } from '../domain/time';
@@ -31,11 +31,23 @@ function generate(change: Partial<ExerciseRequest> = {}): Exercise {
 const pitchesOf = (exercise: Exercise) =>
   exercise.bars.flatMap((bar) => bar.melody.flatMap((event) => (event.kind === 'note' ? [event.pitch] : [])));
 
-/** 每個曲風都跑同一套；新增曲風時自動套用。 */
-describe.each(Object.keys(GENRES) as GenreId[])('GenreProfile 契約：%s、初階', (genre) => {
-  const { keys, barCounts, tempo } = optionsFor(genre, 'beginner');
+const eventsOf = (exercise: Exercise) => exercise.bars.flatMap((bar) => bar.melody);
+
+/** 切分：由正拍以外開始，延續到下一拍的音。 */
+const isSyncopated = ({ kind, start, value }: MelodyEvent) =>
+  kind === 'note' && start % 960 !== 0 && (start % 960) + durationOf(value) > 960;
+
+const MAX_LEAP: Record<LevelId, number> = { beginner: 7, intermediate: 12 };
+const COMBINATIONS = (Object.keys(GENRES) as GenreId[]).flatMap((genre) =>
+  (Object.keys(MAX_LEAP) as LevelId[]).map((level) => [genre, level] as const),
+);
+
+/** 每個曲風與程度都跑同一套；新增曲風時自動套用。 */
+describe.each(COMBINATIONS)('GenreProfile 契約：%s、%s', (genre, level) => {
+  const { keys, barCounts, tempo } = optionsFor(genre, level);
   const anyRequest = record({
     genre: constant(genre),
+    level: constant(level),
     key: constantFrom(...keys),
     tempo: integer(tempo),
     barCount: constantFrom(...barCounts),
@@ -52,20 +64,41 @@ describe.each(Object.keys(GENRES) as GenreId[])('GenreProfile 契約：%s、初�
     });
   });
 
-  it('只出現全、二分、四分、八分音符與休止符', async () => {
+  it('節奏不超出程度：初階沒有附點、三連音、十六分音符與切分；中階的直拍沒有三連音，搖擺沒有十六分音符', async () => {
     await forAnyRequest((exercise) => {
-      for (const { value } of exercise.bars.flatMap((bar) => bar.melody)) {
-        expect([1, 2, 4, 8]).toContain(value.base);
-        expect(value.dotted || value.triplet).toBe(false);
+      const isSwing = exercise.feel === 'swing';
+      for (const event of eventsOf(exercise)) {
+        const { base, dotted, triplet } = event.value;
+        expect(base).toBeLessThanOrEqual(level === 'beginner' || isSwing ? 8 : 16);
+        if (level === 'beginner') expect([dotted, triplet, isSyncopated(event)]).toEqual([false, false, false]);
+        else if (!isSwing) expect(triplet).toBe(false);
       }
     });
   });
 
-  it('相鄰音不超過 7 半音，格數在 0–4', async () => {
+  it('不跨過小節中央：第 3 拍的位置一眼就看得出來', async () => {
+    await forAnyRequest((exercise) => {
+      for (const { start, value } of eventsOf(exercise)) {
+        if (start > 0 && start < 1920) expect(start + durationOf(value)).toBeLessThanOrEqual(1920);
+      }
+    });
+  });
+
+  it('比八分音符短的音之後，最多跳 5 半音，手才跟得上', async () => {
+    await forAnyRequest((exercise) => {
+      const notes = eventsOf(exercise).filter((event) => event.kind === 'note');
+      notes.slice(1).forEach((note, index) => {
+        const previous = notes[index]!;
+        if (durationOf(previous.value) < 480) expect(Math.abs(note.pitch - previous.pitch)).toBeLessThanOrEqual(5);
+      });
+    });
+  });
+
+  it(`相鄰音不超過 ${MAX_LEAP[level]} 半音，格數在 0–4`, async () => {
     await forAnyRequest((exercise) => {
       const pitches = pitchesOf(exercise);
       pitches.slice(1).forEach((pitch, index) => {
-        expect(Math.abs(pitch - pitches[index]!)).toBeLessThanOrEqual(7);
+        expect(Math.abs(pitch - pitches[index]!)).toBeLessThanOrEqual(MAX_LEAP[level]);
       });
       for (const event of exercise.bars.flatMap((bar) => bar.melody)) {
         if (event.kind === 'note') expect(event.position.fret).toBeLessThanOrEqual(4);
@@ -84,14 +117,6 @@ describe.each(Object.keys(GENRES) as GenreId[])('GenreProfile 契約：%s、初�
     });
   });
 
-  it('沒有切分：長於半拍的音都從正拍開始', async () => {
-    await forAnyRequest((exercise) => {
-      for (const { start, value } of exercise.bars.flatMap((bar) => bar.melody)) {
-        if (durationOf(value) > 480) expect(start % 960).toBe(0);
-      }
-    });
-  });
-
   it('同一個音最多連續三次', async () => {
     await forAnyRequest((exercise) => {
       const pitches = pitchesOf(exercise);
@@ -102,10 +127,52 @@ describe.each(Object.keys(GENRES) as GenreId[])('GenreProfile 契約：%s、初�
   });
 
   it('相同設定與 seed 的結果完全相同，50 個不同的 seed 得到 50 首不同的曲子', () => {
-    const change = { genre, key: keys[0]!, barCount: barCounts[0]! };
+    const change = { genre, level, key: keys[0]!, barCount: barCounts[0]! };
     const songs = SEEDS.map((seed) => generate({ ...change, seed }));
     expect(SEEDS.map((seed) => generate({ ...change, seed }))).toEqual(songs);
     expect(new Set(songs.map((song) => JSON.stringify(song.bars))).size).toBe(SEEDS.length);
+  });
+});
+
+describe('generateExercise：中階', () => {
+  const songs = (genre: GenreId) => {
+    const { keys, barCounts } = optionsFor(genre, 'intermediate');
+    return SEEDS.map((seed) =>
+      eventsOf(generate({ genre, level: 'intermediate', key: keys[0]!, barCount: barCounts[0]!, tempo: 140, seed })),
+    );
+  };
+  const howMany = (genre: GenreId, has: (event: MelodyEvent) => boolean) => songs(genre).filter((song) => song.some(has)).length;
+  const isSixteenth = ({ kind, value }: MelodyEvent) => kind === 'note' && value.base === 16;
+  const isTriplet = ({ kind, value }: MelodyEvent) => kind === 'note' && value.triplet;
+
+  it('流行有一半以上的曲子出現十六分音符，一半以上出現切分', () => {
+    expect(howMany('pop', isSixteenth)).toBeGreaterThan(25);
+    expect(howMany('pop', isSyncopated)).toBeGreaterThan(25);
+  });
+
+  it.each(['blues', 'jazz'] as const)('%s 有一半以上的曲子出現八分三連音，也會出現切分', (genre) => {
+    expect(howMany(genre, isTriplet)).toBeGreaterThan(25);
+    expect(howMany(genre, isSyncopated)).toBeGreaterThan(10);
+  });
+
+  it.each(Object.keys(GENRES) as GenreId[])('%s 的每一首都有初階沒有的節奏', (genre) => {
+    const isNew = (event: MelodyEvent) =>
+      isSixteenth(event) || isTriplet(event) || isSyncopated(event) || event.value.dotted;
+    expect(howMany(genre, isNew)).toBe(SEEDS.length);
+  });
+
+  it.each(['blues', 'jazz'] as const)('%s 的三連音填滿第 1 或第 3 拍，避開搖擺鈸敲反拍的第 2、4 拍', (genre) => {
+    for (const { start, value } of songs(genre).flat()) {
+      if (value.triplet) expect([0, 2]).toContain(Math.floor(start / 960));
+    }
+  });
+
+  it('會用到超過 7 半音的跳進', () => {
+    const leaps = songs('jazz').flatMap((song) => {
+      const pitches = song.flatMap((event) => (event.kind === 'note' ? [event.pitch] : []));
+      return pitches.slice(1).map((pitch, index) => Math.abs(pitch - pitches[index]!));
+    });
+    expect(Math.max(...leaps)).toBeGreaterThan(7);
   });
 });
 
@@ -162,8 +229,8 @@ describe('generateExercise：藍調、初階', () => {
   });
 
   const FLAT_FIFTH: Record<string, number> = { E: 10, A: 3, D: 8 }; // Bb、Eb、Ab
-  const notes = (key: string, seed: number) =>
-    generate({ genre: 'blues', key, barCount: 12, seed }).bars.flatMap(({ melody, chords }) =>
+  const notes = (key: string, seed: number, level: LevelId = 'beginner') =>
+    generate({ genre: 'blues', level, key, barCount: 12, seed }).bars.flatMap(({ melody, chords }) =>
       melody.flatMap((event) => (event.kind === 'note' ? [{ ...event, chord: chords[0]!.symbol }] : [])),
     );
   const pitchClasses = (key: string, seed: number) => notes(key, seed).map(({ pitch }) => pitch % 12);
@@ -188,17 +255,23 @@ describe('generateExercise：藍調、初階', () => {
     expect(songs.length).toBeGreaterThanOrEqual(1);
   });
 
-  it.each(['E', 'A', 'D'])('%s 調的 b5 只是經過：八分音符，下一個音緊接在隔壁半音', (key) => {
-    for (const seed of SEEDS) {
-      const played = notes(key, seed);
-      played.forEach(({ pitch, value, start }, index) => {
-        if (pitch % 12 !== FLAT_FIFTH[key]) return;
-        const next = played[index + 1]!;
-        expect(value.base).toBe(8);
-        expect(next.start).toBe(start + 480);
-        expect(Math.abs(next.pitch - pitch)).toBe(1);
-      });
+  it.each(['E', 'A', 'D'])('%s 調的 b5 只是經過：不在正拍，短於一拍，下一個音緊接在隔壁半音', (key) => {
+    const found = { beginner: 0, intermediate: 0 };
+    for (const level of ['beginner', 'intermediate'] as const) {
+      for (const seed of SEEDS) {
+        const played = notes(key, seed, level);
+        played.forEach(({ pitch, value, start }, index) => {
+          if (pitch % 12 !== FLAT_FIFTH[key]) return;
+          found[level]++;
+          const next = played[index + 1]!;
+          expect(start % 960).not.toBe(0);
+          expect(durationOf(value)).toBeLessThan(960);
+          expect(next.start).toBe(start + durationOf(value));
+          expect(Math.abs(next.pitch - pitch)).toBe(1);
+        });
+      }
     }
+    expect(Math.min(found.beginner, found.intermediate)).toBeGreaterThan(10);
   });
 });
 
@@ -254,7 +327,7 @@ describe('generateExercise：爵士、初階', () => {
 describe('generateExercise：無法產生', () => {
   it.each([
     ['沒有的曲風', { genre: 'rock' as GenreId }, '曲風'],
-    ['尚未提供的程度', { level: 'intermediate' as const }, '程度'],
+    ['沒有的程度', { level: 'advanced' as LevelId }, '程度'],
     ['開放和弦彈不了的調', { key: 'E' }, 'E'],
     ['不是調的名稱', { key: 'H' }, 'H'],
     ['初階不能用封閉和弦', { chordVoicing: 'barre' as const }, '和弦按法'],
@@ -262,6 +335,7 @@ describe('generateExercise：無法產生', () => {
     ['初階只有開放把位', { position: 'fret5' as const }, '把位'],
     ['尚未提供的旋律目標', { melodyGoal: 'legato' as const }, '旋律目標'],
     ['速度超出初階範圍', { tempo: 120 }, '60–90'],
+    ['速度超出中階範圍', { level: 'intermediate' as const, tempo: 141 }, '60–140'],
     ['小節數不符', { barCount: 5 }, '4、8'],
     ['藍調固定 12 小節', { genre: 'blues' as const, key: 'E' }, '12'],
     ['藍調沒有開放按法的調', { genre: 'blues' as const, key: 'G', barCount: 12 }, 'G'],
