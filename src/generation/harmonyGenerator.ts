@@ -2,7 +2,7 @@ import { chordSymbol, majorScale, type Chord } from '../domain/harmony';
 import type { DegreeChord, Progression } from './genreProfile';
 import type { BarPlan } from './phraseForm';
 import type { ChordShape } from './openChords';
-import { pick, type Random } from './random';
+import { pick, type Random } from '../domain/random';
 
 export interface HarmonyOptions {
   key: string;

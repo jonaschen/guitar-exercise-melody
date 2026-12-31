@@ -6,7 +6,8 @@ test('16 小節：整首都看得到，可以只循環 B 段', async ({ page }) 
   await page.goto('/');
   await expect(page.getByRole('button', { name: '播放' })).toBeEnabled();
   await page.getByRole('radio', { name: '16 小節' }).check();
-  await page.getByRole('button', { name: '產生練習曲' }).click();
+  await page.getByRole('textbox', { name: '曲子編號' }).fill('2'); // 每首換行的位置不同，所以用固定的曲子
+  await page.getByRole('button', { name: '找回這首' }).click();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(/^流行・初階・G 大調・80 BPM・16 小節/);
   const surface = page.locator('.at-surface');
   // 每行最左邊標出小節編號，最後一行由第 13 小節或之後開始

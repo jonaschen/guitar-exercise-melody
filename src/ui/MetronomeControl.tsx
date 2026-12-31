@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { DEFAULT_FEEL, GAP_BARS, type Gap, type MetronomeMode, type MetronomeSettings } from '../application/practice';
+import { DEFAULT_FEEL, GAP_BARS, RANDOM_MUTE_RATIOS, type Gap, type MetronomeMode, type MetronomeSettings } from '../application/practice';
 import { METRONOME_LABELS } from './labels';
 
 const MODES = Object.keys(METRONOME_LABELS) as MetronomeMode[];
@@ -7,9 +7,13 @@ const MODES = Object.keys(METRONOME_LABELS) as MetronomeMode[];
 /** 數拍指引建議的起點。音樂若照常播放，等於有人幫忙數拍，所以預設一起靜音。 */
 const FIRST_GAP: Gap = { on: 2, off: 2, mutesMusic: true };
 
+const FIRST_RATIO = 0.2;
+
 export function MetronomeControl({ onChange }: { onChange: (settings: MetronomeSettings) => void }) {
   const [settings, setSettings] = useState(DEFAULT_FEEL.metronome);
-  const [gap, setGap] = useState(FIRST_GAP); // 關閉後仍記得
+  // 關閉後仍記得
+  const [gap, setGap] = useState(FIRST_GAP);
+  const [ratio, setRatio] = useState<number>(FIRST_RATIO);
   const modeId = useId();
   const update = (changed: Partial<MetronomeSettings>) => {
     const next = { ...settings, ...changed };
@@ -78,6 +82,31 @@ export function MetronomeControl({ onChange }: { onChange: (settings: MetronomeS
             音樂也靜音
           </label>
         </div>
+      )}
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={settings.randomMute !== null}
+          onChange={(event) => update({ randomMute: event.target.checked ? ratio : null })}
+        />
+        隨機靜音
+      </label>
+      {settings.randomMute !== null && (
+        <select
+          aria-label="隨機靜音的比例"
+          value={ratio}
+          onChange={(event) => {
+            const next = Number(event.target.value);
+            setRatio(next);
+            update({ randomMute: next });
+          }}
+        >
+          {RANDOM_MUTE_RATIOS.map((option) => (
+            <option key={option} value={option}>
+              {`${option * 100}%`}
+            </option>
+          ))}
+        </select>
       )}
     </div>
   );

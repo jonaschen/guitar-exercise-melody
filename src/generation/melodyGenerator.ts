@@ -4,7 +4,7 @@ import { durationOf, inSequence, TICKS_PER_QUARTER, type NoteValue, type Tick } 
 import { positionOf } from './fingeringSolver';
 import type { GenreProfile, RhythmPattern } from './genreProfile';
 import type { BarPlan } from './phraseForm';
-import type { Random } from './random';
+import type { Random } from '../domain/random';
 import type { Move } from './slurs';
 
 export interface MelodyOptions extends Pick<GenreProfile, 'scale' | 'passingTones' | 'chordToneBeats'> {

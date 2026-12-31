@@ -3,7 +3,7 @@ import { chordSymbol } from '../domain/harmony';
 import { pop } from './genres/pop';
 import { generateHarmony, playableProgressions, type HarmonyOptions } from './harmonyGenerator';
 import { OPEN_CHORDS } from './openChords';
-import { seededRandom } from './random';
+import { seededRandom } from '../domain/random';
 
 const SEEDS = Array.from({ length: 200 }, (_, seed) => seed);
 const axis = ['1', '5', '6m', '4'];

@@ -1,8 +1,9 @@
 import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
 import type { Exercise } from '../../domain/exercise';
+import type { Repeat } from '../../domain/playback';
 import { sampleExercise } from './sampleExercise';
-import { beatStarts, isSamePlan, samePlace, withPlaybackTiming } from './playbackTiming';
+import { beatStarts, inFirstRound, isSamePlan, samePlace, withPlaybackTiming, withRepeat } from './playbackTiming';
 import { toAlphaTex } from './toAlphaTex';
 
 /** 只移動反拍，移到 3:1 的位置。 */
@@ -90,7 +91,7 @@ describe('samePlace：改變播放時間後，對應到譜上的同一個位置'
 
 describe('isSamePlan', () => {
   const click = { tick: 0, accent: true };
-  const plan = (toPlaybackTick = straight, clicks = [click], mutedBars: number[] = []) => ({ clicks, mutedBars, toPlaybackTick });
+  const plan = (toPlaybackTick = straight, clicks = [click], mutedBars: number[] = [], repeat: Repeat | null = null) => ({ clicks, mutedBars, repeat, toPlaybackTick });
 
   it('譜上的音與節拍器聲都在同樣的位置，就不必重新載入', () => {
     expect(isSamePlan(plan(), plan((tick) => tick, [{ ...click }]), [0, 480])).toBe(true);
@@ -103,5 +104,41 @@ describe('isSamePlan', () => {
     expect(isSamePlan(plan(), plan(straight, [{ tick: 960, accent: true }]), [0, 480])).toBe(false);
     expect(isSamePlan(plan(), plan(straight, [{ tick: 0, accent: false }]), [0, 480])).toBe(false);
     expect(isSamePlan(plan(), plan(straight, [click], [1]), [0, 480])).toBe(false);
+    const repeated = (first: number, last: number, rounds: number) => plan(straight, [click], [], { first, last, rounds });
+    expect(isSamePlan(repeated(1, 2, 8), repeated(1, 2, 8), [0, 480])).toBe(true);
+    for (const other of [plan(), repeated(2, 2, 8), repeated(1, 3, 8), repeated(1, 2, 9)]) {
+      expect(isSamePlan(repeated(1, 2, 8), other, [0, 480])).toBe(false);
+    }
+  });
+});
+
+describe('展開好幾輪', () => {
+  const BAR = 3840;
+  const repeat = { first: 2, last: 3, rounds: 3 };
+
+  it('反覆的小節每一輪都有聲音，前後各一次；游標的查詢表也有每一輪', () => {
+    const score = load(sampleExercise);
+    const settings = new alphaTab.Settings();
+    const midi = new alphaTab.midi.MidiFile();
+    const generator = new alphaTab.midi.MidiFileGenerator(score, settings, new alphaTab.midi.AlphaSynthMidiFileHandler(midi));
+    withRepeat(score, repeat, () => generator.generate());
+    expect(generator.tickLookup.masterBars.map(({ masterBar }) => masterBar.index)).toEqual([0, 1, 2, 1, 2, 1, 2, 3]);
+    expect(generator.tickLookup.masterBars.map(({ start }) => start / BAR)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('做完後譜上沒有反覆記號，中途失敗也一樣', () => {
+    const score = load(sampleExercise);
+    const marks = () => score.masterBars.map((bar) => [bar.isRepeatStart, bar.repeatCount, bar.repeatGroup.isClosed]);
+    const before = marks();
+    withRepeat(score, repeat, () => expect(marks()).not.toEqual(before));
+    expect(marks()).toEqual(before);
+    expect(() => withRepeat(score, repeat, () => { throw new Error('失敗'); })).toThrow('失敗');
+    expect(marks()).toEqual(before);
+  });
+
+  it('任何一輪的位置都換算成第一輪；範圍之後的小節往前移', () => {
+    const at = [0.5, 1, 2.75, 3, 3.5, 6.25, 7, 7.5].map((bar) => inFirstRound(bar * BAR, repeat) / BAR);
+    expect(at).toEqual([0.5, 1, 2.75, 1, 1.5, 2.25, 3, 3.5]);
+    expect(inFirstRound(5 * BAR, null)).toBe(5 * BAR);
   });
 });

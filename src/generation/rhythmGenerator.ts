@@ -1,6 +1,6 @@
 import type { RhythmPattern, RhythmSet } from './genreProfile';
 import type { BarPlan } from './phraseForm';
-import { pick, type Random } from './random';
+import { pick, type Random } from '../domain/random';
 
 /** 問句的句尾至少幾個音，才聽得出是一句話 */
 const QUESTION_NOTES = 3;

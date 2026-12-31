@@ -1,5 +1,7 @@
 import type { Exercise } from '../domain/exercise';
-import type { CountLabel } from '../domain/playback';
+import type { BarRange, CountLabel } from '../domain/playback';
+
+export type { BarRange } from '../domain/playback';
 
 export type Unsubscribe = () => void;
 
@@ -19,12 +21,6 @@ export type TransportState =
   | { status: 'failed' }
   | { status: 'paused' }
   | { status: 'playing' };
-
-/** 一段連續的小節，含頭尾，由 1 起算。 */
-export interface BarRange {
-  first: number;
-  last: number;
-}
 
 /** 開啟網站時，預備拍是否開啟；畫面與播放器都由這裡取得。 */
 export const COUNT_IN_AT_START = true;

@@ -19,7 +19,7 @@ import { generateMelody } from './melodyGenerator';
 import { MELODY_GOALS } from './melodyGoals';
 import type { ChordShape } from './openChords';
 import { PHRASE_FORMS } from './phraseForm';
-import { seededRandom, type Random } from './random';
+import { seededRandom, type Random } from '../domain/random';
 import { generateRhythm } from './rhythmGenerator';
 
 /** 產生規則改變、同一個 seed 會得到不同曲子時遞增。 */

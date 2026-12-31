@@ -3,7 +3,7 @@ import { POSITION_FRETS } from '../domain/exercise';
 import type { NoteValue } from '../domain/time';
 import type { RhythmStep } from './genreProfile';
 import { generateMelody } from './melodyGenerator';
-import { seededRandom } from './random';
+import { seededRandom } from '../domain/random';
 
 const plain = (base: NoteValue['base']): NoteValue => ({ base, dotted: false, triplet: false });
 const e: RhythmStep = { value: plain(8), rest: false };

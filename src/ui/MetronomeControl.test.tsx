@@ -24,9 +24,9 @@ describe('MetronomeControl', () => {
   it('改變模式與重音立即生效', () => {
     const { onChange } = setUp();
     fireEvent.change(mode(), { target: { value: 'eighths' } });
-    expect(onChange).toHaveBeenLastCalledWith({ mode: 'eighths', accentFirstBeat: true, gap: null });
+    expect(onChange).toHaveBeenLastCalledWith({ mode: 'eighths', accentFirstBeat: true, gap: null, randomMute: null });
     fireEvent.click(accent());
-    expect(onChange).toHaveBeenLastCalledWith({ mode: 'eighths', accentFirstBeat: false, gap: null });
+    expect(onChange).toHaveBeenLastCalledWith({ mode: 'eighths', accentFirstBeat: false, gap: null, randomMute: null });
   });
 
   it('只響 2、4 時沒有第 1 拍，所以不能選重音；換回其他模式後保留原本的選擇', () => {
@@ -51,7 +51,7 @@ describe('MetronomeControl', () => {
       expect(screen.queryByRole('group', { name: '間隙靜音的設定' })).toBeNull();
       fireEvent.click(toggle());
       expect(onChange).toHaveBeenLastCalledWith({
-        mode: 'beats', accentFirstBeat: true, gap: { on: 2, off: 2, mutesMusic: true },
+        mode: 'beats', accentFirstBeat: true, gap: { on: 2, off: 2, mutesMusic: true }, randomMute: null,
       });
     });
 
@@ -78,5 +78,23 @@ describe('MetronomeControl', () => {
       fireEvent.change(mode(), { target: { value: 'backbeat' } });
       expect(lastGap(onChange)).toEqual({ on: 2, off: 4, mutesMusic: true });
     });
+  });
+
+  it('隨機靜音預設關閉；開啟後可選 10%–50%，關閉再開啟保留比例', () => {
+    const { onChange } = setUp();
+    const toggle = () => screen.getByRole<HTMLInputElement>('checkbox', { name: '隨機靜音' });
+    const ratio = () => screen.getByRole<HTMLSelectElement>('combobox', { name: '隨機靜音的比例' });
+    const last = (): unknown => (onChange.mock.lastCall as [{ randomMute: unknown }])[0].randomMute;
+    expect(toggle().checked).toBe(false);
+    expect(screen.queryByRole('combobox', { name: '隨機靜音的比例' })).toBeNull();
+    fireEvent.click(toggle());
+    expect(last()).toBe(0.2);
+    expect([...ratio().options].map(({ text }) => text)).toEqual(['10%', '20%', '30%', '40%', '50%']);
+    fireEvent.change(ratio(), { target: { value: '0.4' } });
+    expect(last()).toBe(0.4);
+    fireEvent.click(toggle());
+    expect(last()).toBeNull();
+    fireEvent.click(toggle());
+    expect(last()).toBe(0.4);
   });
 });

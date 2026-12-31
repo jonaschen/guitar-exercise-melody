@@ -1,7 +1,24 @@
 import { assert, constantFrom, integer, property } from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { BAR_TICKS } from '../domain/time';
-import { METRONOME_MODES, mutedBars, planClicks, type Gap, type MetronomeMode } from './metronome';
+import {
+  METRONOME_MODES,
+  planMetronome,
+  RANDOM_MUTE_RATIOS,
+  type Gap,
+  type MetronomeMode,
+  type MetronomeSettings,
+} from './metronome';
+
+
+/** 不隨機靜音時的計畫；firstBar 不是 1 時，由那裡循環到最後。 */
+const plan = (settings: Omit<MetronomeSettings, 'randomMute'>, barCount: number, firstBar = 1) =>
+  planMetronome(
+    { ...settings, randomMute: null },
+    { barCount, loop: firstBar === 1 ? null : { first: firstBar, last: barCount }, seed: 1 },
+  );
+const planClicks = (...args: Parameters<typeof plan>) => plan(...args).clicks;
+const mutedBars = (...args: Parameters<typeof plan>) => plan(...args).mutedBars;
 
 const MODES = Object.keys(METRONOME_MODES) as MetronomeMode[];
 const ticks = (mode: MetronomeMode, bars = 1) =>
@@ -100,5 +117,71 @@ describe('間隙靜音', () => {
         expect(soundingBars(gapOf(on, off), barCount, firstBar, mode)).toContain(firstBar);
       }),
     );
+  });
+});
+
+describe('隨機靜音', () => {
+  const settings = { mode: 'beats', accentFirstBeat: true, gap: null } as const;
+  const whole = { barCount: 8, loop: null };
+  const random = (randomMute: number, song: Partial<Parameters<typeof planMetronome>[1]> = {}, changed: Partial<MetronomeSettings> = {}) =>
+    planMetronome({ ...settings, ...changed, randomMute }, { ...whole, seed: 7, ...song });
+
+  it('可選 10%–50%；很多小節平均起來，不響的比例和設定相同', () => {
+    expect(RANDOM_MUTE_RATIOS).toEqual([0.1, 0.2, 0.3, 0.4, 0.5]);
+    for (const ratio of RANDOM_MUTE_RATIOS) {
+      const { clicks } = random(ratio, { barCount: 1000 });
+      expect(Math.abs(1 - clicks.length / 4000 - ratio)).toBeLessThan(0.03);
+    }
+  });
+
+  it('相同 seed 的位置相同，不同 seed 不同', () => {
+    expect(random(0.3)).toEqual(random(0.3));
+    expect(random(0.3, { seed: 8 })).not.toEqual(random(0.3));
+  });
+
+  it('只是拿掉其中幾下，留下的位置與重音不變；音樂不受影響', () => {
+    const all = planClicks(settings, 8);
+    for (const ratio of RANDOM_MUTE_RATIOS) {
+      const { clicks, mutedBars } = random(ratio);
+      for (const click of clicks) expect(all).toContainEqual(click);
+      expect(mutedBars).toEqual([]);
+    }
+  });
+
+  it('不循環時不展開；循環時展開至少 8 輪、64 小節，範圍前後的小節各一次', () => {
+    expect(random(0.3).repeat).toBeNull();
+    expect(random(0.3, { loop: { first: 1, last: 8 } }).repeat).toEqual({ first: 1, last: 8, rounds: 8 });
+    expect(random(0.3, { loop: { first: 3, last: 3 } }).repeat).toEqual({ first: 3, last: 3, rounds: 64 });
+    expect(random(0.3, { barCount: 16, loop: { first: 1, last: 16 } }).repeat!.rounds).toBe(8);
+    const { clicks } = planMetronome({ ...settings, randomMute: 0 }, { barCount: 4, loop: { first: 2, last: 3 }, seed: 1 });
+    expect(clicks).toHaveLength((1 + 2 * 32 + 1) * 4);
+  });
+
+  it('沒有隨機靜音時，循環也不展開', () => {
+    expect(planMetronome({ ...settings, randomMute: null }, { ...whole, loop: { first: 1, last: 8 }, seed: 7 }).repeat).toBeNull();
+  });
+
+  it('循環的每一輪，不響的位置不同', () => {
+    const { clicks } = random(0.3, { loop: { first: 1, last: 8 } });
+    const round = 8 * BAR_TICKS;
+    const rounds = Array.from({ length: 8 }, (_, index) =>
+      clicks.filter(({ tick }) => Math.floor(tick / round) === index).map(({ tick }) => tick % round).join(),
+    );
+    expect(new Set(rounds).size).toBe(8);
+  });
+
+  it('可以和間隙靜音一起用：每一輪響與靜的小節相同', () => {
+    const gap = { on: 1, off: 1, mutesMusic: true };
+    const { clicks, mutedBars } = random(0.1, { barCount: 4, loop: { first: 2, last: 3 } }, { gap });
+    // 播放順序：第 1 小節，再來是 32 輪的第 2、3 小節，最後是第 4 小節
+    expect(mutedBars.slice(0, 4)).toEqual([0, 2, 4, 6]);
+    expect(mutedBars).toHaveLength(1 + 32);
+    for (const { tick } of clicks) expect(mutedBars).not.toContain(Math.floor(tick / BAR_TICKS));
+  });
+
+  it('全部剛好都不響時，清單是空的', () => {
+    const song = { barCount: 1, loop: null };
+    const seeds = Array.from({ length: 200 }, (_, seed) => seed);
+    expect(seeds.some((seed) => random(0.5, { ...song, seed }).clicks.length === 0)).toBe(true);
   });
 });

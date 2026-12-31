@@ -1,7 +1,7 @@
 import type { Bar, MelodyEvent, Slur } from '../domain/exercise';
 import type { FretPosition } from '../domain/fretboard';
 import { durationOf, TICKS_PER_QUARTER, type NoteValue, type Tick } from '../domain/time';
-import type { Random } from './random';
+import type { Random } from '../domain/random';
 
 /** 由一個音走到緊接著的下一個音，中間沒有休止。 */
 export interface Move {
