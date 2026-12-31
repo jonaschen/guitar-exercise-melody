@@ -21,6 +21,7 @@ import { TICKS_PER_QUARTER } from '../../domain/time';
 import { applyCountLabels } from './countLabelTexts';
 import { LineScroller } from './LineScroller';
 import { replaceClicks } from './metronomeEvents';
+import { PART_GAIN } from './partGain';
 import { beatStarts, isSamePlan, samePlace, TimedAlphaTabApi } from './playbackTiming';
 import { PracticeCursor } from './PracticeCursor';
 import { toAlphaTex, TRACK } from './toAlphaTex';
@@ -217,19 +218,21 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
     const { muted, volume } = this.#mix[part];
     if (part === 'metronome') {
       // 節拍器沒有獨立的靜音開關
-      this.#api.metronomeVolume = muted ? 0 : volume;
+      this.#api.metronomeVolume = muted ? 0 : volume * PART_GAIN.metronome;
       this.#applyCountIn();
       return;
     }
     const track = this.#api.score?.tracks[TRACK[part]];
     if (!track) return;
     this.#api.changeTrackMute([track], muted);
-    this.#api.changeTrackVolume([track], volume);
+    this.#api.changeTrackVolume([track], volume * PART_GAIN[part]);
   }
 
   /** 音量是 0 時 AlphaTab 會直接跳過預備拍，所以開啟時至少留一點聲音。 */
   #applyCountIn(): void {
-    this.#api.countInVolume = this.#hasCountIn ? Math.max(this.#mix.metronome.volume, 0.1) : 0;
+    this.#api.countInVolume = this.#hasCountIn
+      ? Math.max(this.#mix.metronome.volume, 0.1) * PART_GAIN.metronome
+      : 0;
   }
 
   #finishReload(): void {
