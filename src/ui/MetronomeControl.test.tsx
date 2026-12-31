@@ -13,9 +13,9 @@ const mode = () => screen.getByRole<HTMLSelectElement>('combobox', { name: '節�
 const accent = () => screen.getByRole<HTMLInputElement>('checkbox', { name: '第 1 拍重音' });
 
 describe('MetronomeControl', () => {
-  it('可選三種模式，預設每拍響、第 1 拍重音', () => {
+  it('可選四種模式，預設每拍響、第 1 拍重音', () => {
     const { onChange } = setUp();
-    expect([...mode().options].map(({ text }) => text)).toEqual(['八分細分', '每拍', '只響 2、4']);
+    expect([...mode().options].map(({ text }) => text)).toEqual(['八分細分', '每拍', '只響 2、4', '每小節一下']);
     expect(mode().selectedOptions[0]!.text).toBe('每拍');
     expect(accent().checked).toBe(true);
     expect(onChange).not.toHaveBeenCalled();
@@ -24,9 +24,9 @@ describe('MetronomeControl', () => {
   it('改變模式與重音立即生效', () => {
     const { onChange } = setUp();
     fireEvent.change(mode(), { target: { value: 'eighths' } });
-    expect(onChange).toHaveBeenLastCalledWith({ mode: 'eighths', accentFirstBeat: true, gap: null, randomMute: null });
+    expect(onChange).toHaveBeenLastCalledWith({ mode: 'eighths', accentFirstBeat: true, singleBeat: 1, gap: null, randomMute: null });
     fireEvent.click(accent());
-    expect(onChange).toHaveBeenLastCalledWith({ mode: 'eighths', accentFirstBeat: false, gap: null, randomMute: null });
+    expect(onChange).toHaveBeenLastCalledWith({ mode: 'eighths', accentFirstBeat: false, singleBeat: 1, gap: null, randomMute: null });
   });
 
   it('只響 2、4 時沒有第 1 拍，所以不能選重音；換回其他模式後保留原本的選擇', () => {
@@ -51,7 +51,7 @@ describe('MetronomeControl', () => {
       expect(screen.queryByRole('group', { name: '間隙靜音的設定' })).toBeNull();
       fireEvent.click(toggle());
       expect(onChange).toHaveBeenLastCalledWith({
-        mode: 'beats', accentFirstBeat: true, gap: { on: 2, off: 2, mutesMusic: true }, randomMute: null,
+        mode: 'beats', accentFirstBeat: true, singleBeat: 1, gap: { on: 2, off: 2, mutesMusic: true }, randomMute: null,
       });
     });
 
@@ -96,5 +96,26 @@ describe('MetronomeControl', () => {
     expect(last()).toBeNull();
     fireEvent.click(toggle());
     expect(last()).toBe(0.4);
+  });
+
+  it('每小節一下：可選第 1–4 拍或其反拍，換模式後保留；不在第 1 拍時不能選重音', () => {
+    const { onChange } = setUp();
+    const place = () => screen.getByRole<HTMLSelectElement>('combobox', { name: '響在第幾拍' });
+    expect(screen.queryByRole('combobox', { name: '響在第幾拍' })).toBeNull();
+    fireEvent.change(mode(), { target: { value: 'single' } });
+    expect([...place().options].map(({ text }) => text)).toEqual([
+      '第 1 拍', '1 &', '第 2 拍', '2 &', '第 3 拍', '3 &', '第 4 拍', '4 &',
+    ]);
+    expect(place().value).toBe('1');
+    expect(accent().disabled).toBe(false);
+    fireEvent.change(place(), { target: { value: '2.5' } });
+    expect(onChange).toHaveBeenLastCalledWith({
+      mode: 'single', accentFirstBeat: true, singleBeat: 2.5, gap: null, randomMute: null,
+    });
+    expect(accent().disabled).toBe(true);
+    fireEvent.change(mode(), { target: { value: 'beats' } });
+    expect(accent().disabled).toBe(false);
+    fireEvent.change(mode(), { target: { value: 'single' } });
+    expect(place().value).toBe('2.5');
   });
 });

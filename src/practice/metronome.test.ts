@@ -5,6 +5,7 @@ import {
   METRONOME_MODES,
   planMetronome,
   RANDOM_MUTE_RATIOS,
+  SINGLE_BEATS,
   type Gap,
   type MetronomeMode,
   type MetronomeSettings,
@@ -12,9 +13,9 @@ import {
 
 
 /** 不隨機靜音時的計畫；firstBar 不是 1 時，由那裡循環到最後。 */
-const plan = (settings: Omit<MetronomeSettings, 'randomMute'>, barCount: number, firstBar = 1) =>
+const plan = (settings: Omit<MetronomeSettings, 'randomMute' | 'singleBeat'> & { singleBeat?: number }, barCount: number, firstBar = 1) =>
   planMetronome(
-    { ...settings, randomMute: null },
+    { singleBeat: 1, ...settings, randomMute: null },
     { barCount, loop: firstBar === 1 ? null : { first: firstBar, last: barCount }, seed: 1 },
   );
 const planClicks = (...args: Parameters<typeof plan>) => plan(...args).clicks;
@@ -35,6 +36,17 @@ describe('節拍器模式', () => {
 
   it('只響 2、4', () => {
     expect(ticks('backbeat')).toEqual([960, 2880]);
+  });
+
+  it('每小節一下：可選第 1–4 拍或其反拍，「2 &」在 1440', () => {
+    const single = (singleBeat: number, bars = 1) =>
+      planClicks({ mode: 'single', accentFirstBeat: true, gap: null, singleBeat }, bars);
+    expect(SINGLE_BEATS.map((beat) => single(beat).map(({ tick }) => tick))).toEqual([
+      [0], [480], [960], [1440], [1920], [2400], [2880], [3360],
+    ]);
+    expect(single(2.5, 3).map(({ tick }) => tick)).toEqual([1440, 1440 + BAR_TICKS, 1440 + 2 * BAR_TICKS]);
+    // 只有第 1 拍可以是重音
+    expect(SINGLE_BEATS.filter((beat) => single(beat)[0]!.accent)).toEqual([1]);
   });
 
   it('每一小節都相同', () => {
@@ -121,7 +133,7 @@ describe('間隙靜音', () => {
 });
 
 describe('隨機靜音', () => {
-  const settings = { mode: 'beats', accentFirstBeat: true, gap: null } as const;
+  const settings = { mode: 'beats', accentFirstBeat: true, singleBeat: 1, gap: null } as const;
   const whole = { barCount: 8, loop: null };
   const random = (randomMute: number, song: Partial<Parameters<typeof planMetronome>[1]> = {}, changed: Partial<MetronomeSettings> = {}) =>
     planMetronome({ ...settings, ...changed, randomMute }, { ...whole, seed: 7, ...song });

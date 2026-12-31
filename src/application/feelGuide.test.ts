@@ -13,7 +13,7 @@ function song(genre: 'pop' | 'blues', tempo = 80): Exercise {
   if (!result.ok) throw new Error(result.reason);
   return { ...result.exercise, request: { ...result.exercise.request, tempo } };
 }
-const eighths = { mode: 'eighths', accentFirstBeat: true, gap: null, randomMute: null } as const;
+const eighths = { mode: 'eighths', accentFirstBeat: true, singleBeat: 1, gap: null, randomMute: null } as const;
 
 describe('plannerFor', () => {
   const plan = (settings: Partial<FeelSettings>, exercise: Exercise) =>
@@ -30,6 +30,14 @@ describe('plannerFor', () => {
     const { clicks, toPlaybackTick } = plan({ swing }, song('pop'));
     expect(toPlaybackTick(480)).toBe(480);
     expect(clicks.slice(0, 4).map(({ tick }) => tick)).toEqual([0, 480, 960, 1440]);
+  });
+
+  it('每小節一下在反拍時，依搖擺率平移；在正拍時不動', () => {
+    const first = (singleBeat: number, swing: number, genre: 'pop' | 'blues' = 'blues') =>
+      plan({ metronome: { ...eighths, mode: 'single', singleBeat }, swing }, song(genre)).clicks[0]!.tick;
+    expect([first(2.5, 1), first(2.5, 2), first(2.5, 3)]).toEqual([1440, 1600, 1680]);
+    expect(first(2, 3)).toBe(960);
+    expect(first(2.5, 3, 'pop')).toBe(1440);
   });
 
   it('間隙靜音由循環的起點算起；搖擺時，靜的小節不變', () => {
@@ -69,7 +77,7 @@ describe('FeelGuide', () => {
     expect(guide.swing).toBe('auto');
     guide.setSwing(2);
     expect(guide.swing).toBe(2);
-    guide.setMetronome({ mode: 'backbeat', accentFirstBeat: true, gap: null, randomMute: null });
+    guide.setMetronome({ mode: 'backbeat', accentFirstBeat: true, singleBeat: 1, gap: null, randomMute: null });
     expect(latest().toPlaybackTick(480)).toBe(640);
     expect(latest().clicks.slice(0, 2).map(({ tick }) => tick)).toEqual([960, 2880]);
     guide.setSpeed(1.2);

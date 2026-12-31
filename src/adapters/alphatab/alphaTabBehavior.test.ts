@@ -447,10 +447,12 @@ describe('播放器', () => {
       expect(counted).toEqual([4, 5, 6, 7]);
     });
 
-    it('隨機拿掉幾下後，不論從哪一拍開始，數完都剛好接上小節', () => {
+    // 第 1 小節只剩第 1、4 拍，第 2 小節只剩第 2 拍，第 3 小節只剩第 1 拍
+    const thinned = [0, 3, 5, 8].map((beat) => ({ tick: beat * BEAT, accent: beat % 4 === 0 }));
+    // 最後兩個是搖擺率 3.0 時的反拍
+    const singles = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 1.75, 3.75].map((beat) => [`每小節只有第 ${beat} 拍`, inEveryBar([beat], true)] as const);
+    it.each([['隨機拿掉幾下', thinned] as const, ...singles])('%s：不論從哪一拍開始，數完都剛好接上小節', (_, clicks) => {
       const { player, render } = createPlayer();
-      // 第 1 小節只剩第 1、4 拍，第 2 小節只剩第 2 拍，第 3 小節只剩第 1 拍
-      const clicks = [0, 3, 5, 8].map((beat) => ({ tick: beat * BEAT, accent: beat % 4 === 0 }));
       const midi = toMidi(parse(Array(BARS).fill('0.2.1').join(' | ')));
       replaceClicks(midi, clicks);
       player.loadSoundFont(soundFont, false);

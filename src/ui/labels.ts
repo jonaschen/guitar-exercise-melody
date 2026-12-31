@@ -32,7 +32,10 @@ export const METRONOME_LABELS: Record<MetronomeMode, string> = {
   eighths: '八分細分',
   beats: '每拍',
   backbeat: '只響 2、4',
+  single: '每小節一下',
 };
+/** 2.5 是「2 &」。 */
+export const beatLabel = (beat: number) => (Number.isInteger(beat) ? `第 ${beat} 拍` : `${Math.floor(beat)} &`);
 export const COUNT_STYLE_LABELS: Record<CountStyle, string> = {
   off: '關閉',
   traditional: '1 e & a',
