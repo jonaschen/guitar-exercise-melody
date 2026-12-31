@@ -42,10 +42,11 @@ interface Follow {
 const follow = (page: Page, milliseconds: number): Promise<Follow> =>
   page.evaluate(
     async ([duration, silence]) => {
+      const { top } = document.querySelector('.at-cursor-bar')!.getBoundingClientRect();
       const labels = [...document.querySelectorAll('.at-surface text')]
         .filter(({ textContent }) => /^[1-4&]$/.test(textContent))
         .map((element) => ({ label: element.textContent, box: element.getBoundingClientRect() }))
-        .filter(({ box }) => box.x > 400 && box.y > 440 && box.y < 500) // 第一行譜的字幕，不含和弦圖與小節編號
+        .filter(({ box }) => box.x > 400 && box.y > top + 40 && box.y < top + 90) // 第一行譜的字幕，不含和弦圖、小節編號與簡譜
         .sort((a, b) => a.box.x - b.box.x)
         .map(({ label, box }) => ({ label, x: box.x }));
       const offset = labels[0]!.x - document.querySelector('.at-cursor-beat')!.getBoundingClientRect().x;
