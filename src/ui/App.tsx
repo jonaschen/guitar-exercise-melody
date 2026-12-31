@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS, type ExerciseStudio } from '../application/exerciseSt
 import type { CountGuide } from '../application/countGuide';
 import type { FeelGuide } from '../application/feelGuide';
 import type { Mixer } from '../application/mixer';
+import type { NotationView } from '../application/notation';
 import type { Transport } from '../application/ports';
 import { effectiveTempo } from '../application/practice';
 import { CountInControl } from './CountInControl';
@@ -12,6 +13,7 @@ import { describeExercise } from './labels';
 import { LoopControl } from './LoopControl';
 import { MetronomeControl } from './MetronomeControl';
 import { MixerPanel } from './MixerPanel';
+import { NotationControl } from './NotationControl';
 import { PlaybackBar } from './PlaybackBar';
 import { ScorePanel } from './ScorePanel';
 import { SettingsPanel } from './SettingsPanel';
@@ -25,9 +27,10 @@ interface AppProps {
   mixer: Mixer;
   feel: FeelGuide;
   counting: CountGuide;
+  notation: NotationView;
 }
 
-export function App({ scoreSurface, studio, transport, mixer, feel, counting }: AppProps) {
+export function App({ scoreSurface, studio, transport, mixer, feel, counting, notation }: AppProps) {
   const { exercise, problem } = useSyncExternalStore(
     (listener) => studio.onStateChange(listener),
     () => studio.getState(),
@@ -44,6 +47,7 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting }: 
             <div className="title-row">
               {exercise && <h2>{describeExercise(exercise.request)}</h2>}
               <CountStyleControl onChange={(style) => counting.setStyle(style)} />
+              <NotationControl onChange={(shown) => notation.setNotations(shown)} />
             </div>
             {problem && <p role="alert">無法產生練習曲：{problem}</p>}
             <PlaybackBar

@@ -1,6 +1,7 @@
 import './alphatab.css';
 import { NotationElement, PlayerMode, synth } from '@coderline/alphatab';
 import { DEFAULT_MIX, type Mixer, type Part } from '../../application/mixer';
+import { DEFAULT_NOTATIONS, type Notation, type NotationView } from '../../application/notation';
 import {
   COUNT_IN_AT_START,
   type BarRange,
@@ -20,6 +21,7 @@ import type { CountLabel, PlaybackPlan } from '../../domain/playback';
 import { TICKS_PER_QUARTER } from '../../domain/time';
 import { applyCountLabels } from './countLabelTexts';
 import { LineScroller } from './LineScroller';
+import { applyNotations } from './melodyNotations';
 import { replaceClicks } from './metronomeEvents';
 import { PART_GAIN } from './partGain';
 import { beatStarts, isSamePlan, samePlace, TimedAlphaTabApi } from './playbackTiming';
@@ -36,7 +38,7 @@ interface Resume {
   pending: number;
 }
 
-export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel {
+export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer, PracticeFeel {
   readonly #api: TimedAlphaTabApi;
   readonly #scroller: LineScroller;
   readonly #cursor = new PracticeCursor();
@@ -45,6 +47,7 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
   #mix = DEFAULT_MIX;
   #hasCountIn = COUNT_IN_AT_START;
   #labels: readonly CountLabel[] = [];
+  #notations = DEFAULT_NOTATIONS;
   #exercise: Exercise | null = null;
   #planner = plannerFor(DEFAULT_FEEL);
   #isCountingIn = false;
@@ -74,6 +77,7 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
     this.#api.customCursorHandler = this.#cursor;
     this.#api.scoreLoaded.on((score) => {
       applyCountLabels(score, this.#labels);
+      applyNotations(score, this.#notations);
       // 換上新樂譜時，AlphaTab 會把各軌的靜音與音量重設
       (Object.keys(this.#mix) as Part[]).forEach((part) => this.#applyMix(part));
     });
@@ -119,6 +123,13 @@ export class AlphaTabPlayer implements ScoreView, Transport, Mixer, PracticeFeel
     this.#labels = labels;
     if (!this.#api.score) return;
     applyCountLabels(this.#api.score, labels);
+    this.#api.render();
+  }
+
+  setNotations(shown: readonly Notation[]): void {
+    this.#notations = shown;
+    if (!this.#api.score) return;
+    applyNotations(this.#api.score, shown);
     this.#api.render();
   }
 

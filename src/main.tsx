@@ -22,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
       mixer={player}
       feel={feel}
       counting={counting}
+      notation={player}
     />
   </StrictMode>,
 );

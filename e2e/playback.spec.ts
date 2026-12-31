@@ -19,7 +19,7 @@ async function cursorX(page: Page) {
 const expectCursorPast = (page: Page, x: number) =>
   expect.poll(() => cursorX(page), { intervals: [100] }).toBeGreaterThan(x);
 
-test('顯示旋律的五線譜與六線譜，以及和弦名稱', async ({ page }) => {
+test('顯示旋律的五線譜與簡譜、和弦的六線譜與和弦名稱', async ({ page }) => {
   const musicFont = page.waitForResponse(/Bravura\.\w+$/);
   await page.goto('/');
   expect((await musicFont).ok()).toBe(true);
@@ -27,9 +27,10 @@ test('顯示旋律的五線譜與六線譜，以及和弦名稱', async ({ page 
   for (const chord of ['G', 'D', 'Em', 'C']) {
     await expect(score(page).getByText(chord, { exact: true }).first()).toBeVisible();
   }
-  // 旋律有五線譜與六線譜，和弦只有六線譜；鼓軌不顯示
+  // 旋律有五線譜與簡譜，和弦只有六線譜；鼓軌不顯示
+  await expect(score(page).getByText('1 = G', { exact: true })).toBeVisible();
   await expect(score(page).getByText(TREBLE_CLEF)).toHaveCount(1);
-  await expect(score(page).getByText(TAB_CLEF)).toHaveCount(2);
+  await expect(score(page).getByText(TAB_CLEF)).toHaveCount(1);
   await expect(score(page).getByText(PERCUSSION_CLEF)).toHaveCount(0);
 });
 
