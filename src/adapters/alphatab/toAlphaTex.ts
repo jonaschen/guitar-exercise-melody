@@ -1,4 +1,4 @@
-import type { Bar, ChordEvent, DrumEvent, DrumPiece, Exercise, MelodyEvent } from '../../domain/exercise';
+import type { Bar, ChordEvent, DrumEvent, DrumPiece, Exercise, MelodyEvent, Slur } from '../../domain/exercise';
 import { STRING_NUMBERS, type Voicing } from '../../domain/fretboard';
 import { isFlatFifth, parseChord } from '../../domain/harmony';
 import type { NoteValue } from '../../domain/time';
@@ -27,7 +27,7 @@ export function toAlphaTex(exercise: Exercise): string {
     '\\ts (4 4)',
     // 只標示在譜上；實際的長短由播放計畫決定
     ...(feel === 'swing' ? ['\\tf t8'] : []),
-    ...barLines(bars, (bar) => bar.melody.map((event) => melodyBeat(event, spelling(event, bar, key)))),
+    ...barLines(bars, (bar) => bar.melody.map((event) => melodyBeat(event, [...spelling(event, bar, key), ...slur(event)]))),
     `\\track "和弦" { ${GUITAR} }`,
     '\\staff {tabs}',
     TUNING,
@@ -51,14 +51,22 @@ function beat(content: string, value: NoteValue, extraEffects: string[] = []): s
   return `${content}.${value.base}${effects.length > 0 ? ` {${effects.join(' ')}}` : ''}`;
 }
 
-const melodyBeat = (event: MelodyEvent, noteEffects: string) =>
-  beat(event.kind === 'note' ? `${event.position.fret}.${event.position.string}${noteEffects}` : 'r', event.value);
+function melodyBeat(event: MelodyEvent, effects: string[]): string {
+  if (event.kind === 'rest') return beat('r', event.value);
+  const { fret, string } = event.position;
+  return beat(`${fret}.${string}${effects.length > 0 ? `{${effects.join(' ')}}` : ''}`, event.value);
+}
+
+/** 槌音與勾音用同一種寫法，AlphaTab 依音高標出 H 或 P。sl 是連滑，後一個音不重新撥。 */
+const SLUR_EFFECTS: Record<Slur, string> = { hammerOn: 'h', pullOff: 'h', slide: 'sl' };
+const slur = (event: MelodyEvent): string[] =>
+  event.kind === 'note' && event.slur ? [SLUR_EFFECTS[event.slur]] : [];
 
 /** AlphaTab 依調號決定升降記號，會把藍調的 b5 記成升四音，所以指定用降記號。 */
-function spelling(event: MelodyEvent, { chords }: Bar, key: string): string {
-  if (event.kind === 'rest') return '';
+function spelling(event: MelodyEvent, { chords }: Bar, key: string): string[] {
+  if (event.kind === 'rest') return [];
   const chord = chords.findLast(({ start }) => start <= event.start) ?? chords[0]!;
-  return isFlatFifth(event.pitch, key, parseChord(chord.symbol)) ? '{acc b}' : '';
+  return isFlatFifth(event.pitch, key, parseChord(chord.symbol)) ? ['acc b'] : [];
 }
 
 /** `\chord` 由第 1 弦寫到第 6 弦，和一般和弦譜的寫法相反。 */

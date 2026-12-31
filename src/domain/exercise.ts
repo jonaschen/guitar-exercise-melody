@@ -8,6 +8,8 @@ export type PositionId = 'open' | 'fret5' | 'fret7';
 export type ChordVoicing = 'open' | 'barre';
 export type ChordColor = 'triad' | 'seventh';
 
+export type MelodyGoal = 'none' | 'alternatePicking' | 'legato';
+
 /** 各把位使用的格數（設計規劃 5.2）。 */
 export const POSITION_FRETS: Record<PositionId, FretRange> = {
   open: { min: 0, max: 4 },
@@ -26,13 +28,24 @@ export interface ExerciseRequest {
   chordVoicing: ChordVoicing;
   chordColor: ChordColor;
   position: PositionId;
-  melodyGoal: 'none' | 'alternatePicking' | 'legato';
+  melodyGoal: MelodyGoal;
   seed: number;
 }
 
+/** 圓滑音：只撥前一個音，由左手在同一條弦上連到下一個音。槌音與滑音往上，勾音往下。 */
+export type Slur = 'hammerOn' | 'pullOff' | 'slide';
+
 /** 以下所有 start 都從該小節開頭算起。 */
 export type MelodyEvent =
-  | { kind: 'note'; start: Tick; value: NoteValue; pitch: MidiPitch; position: FretPosition }
+  | {
+      kind: 'note';
+      start: Tick;
+      value: NoteValue;
+      pitch: MidiPitch;
+      position: FretPosition;
+      /** 如何連到下一個音；沒有時，下一個音照常撥弦 */
+      slur?: Slur;
+    }
   | { kind: 'rest'; start: Tick; value: NoteValue };
 
 export interface ChordEvent {

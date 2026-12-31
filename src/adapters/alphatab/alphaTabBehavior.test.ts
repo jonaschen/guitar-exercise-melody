@@ -190,6 +190,25 @@ describe('播放資料', () => {
     expect(beats.map((beat) => cursorLookup.getBeatStart(beat))).toEqual(starts);
   });
 
+  it('槌音與勾音較輕，滑音不重新撥；改變播放時間後，彎音與後面的音一起移動', () => {
+    const { midi } = generateSwung(parse('5.3{h}.8 7.3.8 7.3{h}.8 5.3.8 5.3{sl}.8 7.3.8 5.3.4'));
+    const picked = eventsOf(midi).filter((event) => event instanceof NoteOnEvent && event.channel === 0) as InstanceType<typeof NoteOnEvent>[];
+    const loud = picked[0]!.noteVelocity;
+    expect(picked.map(({ tick, noteVelocity }) => [tick, noteVelocity < loud])).toEqual([
+      [0, false],
+      [720, true],
+      [960, false],
+      [1680, true],
+      [1920, false], // 滑到 2640 的音沒有自己的起音
+      [2880, false],
+    ]);
+    const bends = eventsOf(midi).filter((event) => event instanceof alphaTab.midi.NoteBendEvent && event.channel === 0) as InstanceType<typeof alphaTab.midi.NoteBendEvent>[];
+    const center = bends[0]!.value;
+    const sliding = bends.filter(({ value }) => value !== center).map(({ tick }) => tick);
+    expect(Math.min(...sliding)).toBeGreaterThan(1920);
+    expect(Math.max(...sliding)).toBe(2640);
+  });
+
   it('改變每一拍的播放時間後，刷弦各弦的先後間隔不變', () => {
     const score = parse('\\ts (4 4) r.8 (0.1 0.2 0.3 2.4).8 {bd 60} r.4 r.2');
     expect(noteStarts(toMidi(score))).toEqual([480, 500, 520, 540]);

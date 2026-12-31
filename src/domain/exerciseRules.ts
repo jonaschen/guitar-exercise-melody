@@ -30,6 +30,7 @@ function fillsBar(events: { start: Tick; value: NoteValue }[]): boolean {
 
 function melodyViolations(melody: MelodyEvent[], { min, max }: FretRange): string[] {
   const notes = melody.filter((event) => event.kind === 'note');
+  const slursConnect = melody.every((event, index) => isConnected(event, melody[index + 1]));
   const pressed = notes.map(({ position }) => position.fret).filter((fret) => fret > 0);
   return [
     ...(notes.every(({ position, pitch }) => pitchAt(position) === pitch) ? [] : ['旋律的弦格與音高不符']),
@@ -37,7 +38,17 @@ function melodyViolations(melody: MelodyEvent[], { min, max }: FretRange): strin
     ...(pressed.length === 0 || Math.max(...pressed) - Math.min(...pressed) <= MAX_FRET_SPAN
       ? []
       : ['旋律的按弦格數差太大']),
+    ...(slursConnect ? [] : ['圓滑音沒有連到同一條弦上正確的方向']),
   ];
+}
+
+/** 沒有圓滑音，或圓滑音確實能連到下一個音。空弦沒有手指可滑。 */
+function isConnected(event: MelodyEvent, next: MelodyEvent | undefined): boolean {
+  if (event.kind === 'rest' || !event.slur) return true;
+  if (next?.kind !== 'note' || next.position.string !== event.position.string) return false;
+  const step = next.position.fret - event.position.fret;
+  if (event.slur === 'pullOff') return step < 0;
+  return step > 0 && (event.slur === 'hammerOn' || event.position.fret > 0);
 }
 
 function matchesSymbol({ symbol, voicing }: ChordEvent): boolean {

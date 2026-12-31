@@ -7,6 +7,10 @@ import { positionsFor, type FretPosition, type FretRange, type MidiPitch } from 
  * 所以選格數最小的即可：B3 用空弦，不必伸小指按第 4 格（設計規劃 5.5）。
  */
 export function solveFingering(pitches: readonly MidiPitch[], frets: FretRange): FretPosition[] | null {
-  const positions = pitches.map((pitch) => positionsFor(pitch, frets).sort((a, b) => a.fret - b.fret)[0]);
+  const positions = pitches.map((pitch) => positionOf(pitch, frets));
   return positions.every((position) => position !== undefined) ? positions : null;
 }
+
+/** 一個音在把位內用哪個位置彈；彈不到時是 undefined。 */
+export const positionOf = (pitch: MidiPitch, frets: FretRange): FretPosition | undefined =>
+  positionsFor(pitch, frets).sort((a, b) => a.fret - b.fret)[0];

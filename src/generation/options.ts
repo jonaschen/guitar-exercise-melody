@@ -1,4 +1,4 @@
-import type { ChordColor, ChordVoicing, GenreId, LevelId, PositionId } from '../domain/exercise';
+import type { ChordColor, ChordVoicing, GenreId, LevelId, MelodyGoal, PositionId } from '../domain/exercise';
 import { harmonyFor, type ChordGoals } from './chordGoals';
 import { GENRES } from './genres';
 import { playableProgressions } from './harmonyGenerator';
@@ -16,6 +16,7 @@ export interface ExerciseOptions {
   /** 隨和弦按法與色彩改變 */
   keys: string[];
   positions: readonly PositionId[];
+  melodyGoals: readonly MelodyGoal[];
   tempo: { min: number; max: number };
   barCounts: readonly number[];
 }
@@ -26,7 +27,7 @@ export function optionsFor(genreId: GenreId, levelId: LevelId, wanted: Partial<C
   const level = LEVELS[levelId];
   if (!genre || !level) throw new RangeError(`尚未提供：${genreId}、${levelId}`);
   const { barCounts, chordColors } = genre;
-  const { tempo, chordVoicings, positions } = level;
+  const { tempo, chordVoicings, positions, melodyGoals } = level;
   const harmony = harmonyFor(genre, {
     chordVoicing: chosen(chordVoicings, wanted.chordVoicing),
     chordColor: chosen(chordColors, wanted.chordColor),
@@ -37,6 +38,7 @@ export function optionsFor(genreId: GenreId, levelId: LevelId, wanted: Partial<C
     chordVoicings,
     chordColors,
     positions,
+    melodyGoals,
     keys: COMMON_KEYS.filter((key) => playableProgressions({ key, ...harmony }).length > 0),
     tempo,
     barCounts,
