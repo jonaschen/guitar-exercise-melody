@@ -9,6 +9,7 @@ import {
   CHORD_VOICING_LABELS,
   GENRE_LABELS,
   LEVEL_LABELS,
+  MELODY_GOAL_LABELS,
   POSITION_LABELS,
   tempoLabel,
 } from './labels';
@@ -74,6 +75,13 @@ export function SettingsPanel({ initial, onGenerate }: SettingsPanelProps) {
             value={settings.position}
             labelOf={(position) => POSITION_LABELS[position]}
             onChange={(position) => change({ position })}
+          />
+          <SelectField
+            label="旋律目標"
+            options={options.melodyGoals}
+            value={settings.melodyGoal}
+            labelOf={(goal) => MELODY_GOAL_LABELS[goal]}
+            onChange={(melodyGoal) => change({ melodyGoal })}
           />
         </div>
         <ChoiceGroup

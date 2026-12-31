@@ -1,7 +1,7 @@
 import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
 import { sampleExercise } from './sampleExercise';
-import type { Bar, Exercise } from '../../domain/exercise';
+import type { Bar, Exercise, MelodyEvent, Slur } from '../../domain/exercise';
 import { pitchAt, STRING_NUMBERS, type Voicing } from '../../domain/fretboard';
 import { BAR_TICKS, durationOf, type NoteValue } from '../../domain/time';
 import { toAlphaTex, TRACK } from './toAlphaTex';
@@ -137,6 +137,54 @@ describe('toAlphaTex：固定曲子沒用到的時值', () => {
     const { diagnostics, beats } = parse(exercise);
     expect(diagnostics).toEqual([]);
     expect(parsedMelodyOf(beats(TRACK.melody))).toEqual(melodyOf(exercise));
+  });
+});
+
+describe('toAlphaTex：圓滑音', () => {
+  const eighth: NoteValue = { base: 8, dotted: false, triplet: false };
+  const note = (index: number, fret: number, slur?: Slur): MelodyEvent => ({
+    kind: 'note',
+    start: index * 480,
+    value: eighth,
+    position: { string: 3, fret },
+    pitch: pitchAt({ string: 3, fret }),
+    ...(slur && { slur }),
+  });
+  const melody = [
+    note(0, 0, 'hammerOn'),
+    note(1, 2, 'pullOff'),
+    note(2, 0),
+    note(3, 2),
+    note(4, 2, 'slide'),
+    note(5, 4),
+    note(6, 2),
+    note(7, 2),
+  ];
+
+  it('槌音、勾音與滑音連到下一個音，其餘照常', () => {
+    const { chords, drums } = sampleExercise.bars[0]!;
+    const { diagnostics, beats } = parse({ ...sampleExercise, bars: [{ melody, chords, drums }] });
+    expect(diagnostics).toEqual([]);
+    const notes = beats(TRACK.melody).map((beat) => beat.notes[0]!);
+    const reached = (target: alphaTab.model.Note | null) => (target ? notes.indexOf(target) : null);
+    expect(notes.map((from) => reached(from.hammerPullDestination))).toEqual([1, 2, null, null, null, null, null, null]);
+    expect(notes.map((from) => reached(from.slideTarget))).toEqual([null, null, null, null, 5, null, null, null]);
+    // 連滑時後一個音不重新撥
+    expect(notes[4]!.slideOutType).toBe(alphaTab.model.SlideOutType.Legato);
+  });
+
+  it('藍調的 b5 同時有指定的降記號與圓滑音', () => {
+    const { chords, drums } = sampleExercise.bars[0]!;
+    const { request } = sampleExercise;
+    const flatFifth = pitchAt({ string: 3, fret: 3 }); // Bb，E 調的 b5
+    const events = [{ ...note(0, 3, 'pullOff'), pitch: flatFifth }, ...melody.slice(1)];
+    const e7 = chords.map((chord) => ({ ...chord, symbol: 'E7', voicing: { 6: 0, 5: 2, 4: 0, 3: 1, 2: 0, 1: 0 } }));
+    const exercise = { ...sampleExercise, request: { ...request, genre: 'blues' as const, key: 'E' } };
+    const { diagnostics, beats } = parse({ ...exercise, bars: [{ melody: events, chords: e7, drums }] });
+    expect(diagnostics).toEqual([]);
+    const [first] = beats(TRACK.melody)[0]!.notes;
+    expect(first!.accidentalMode).toBe(alphaTab.model.NoteAccidentalMode.ForceFlat);
+    expect(first!.isHammerPullOrigin).toBe(true);
   });
 });
 

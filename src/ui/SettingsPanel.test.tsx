@@ -59,15 +59,18 @@ describe('SettingsPanel', () => {
     expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, tempo: 90 });
   });
 
-  it('和弦按法、色彩與把位只列出可選的；調跟著改變', () => {
+  it('和弦按法、色彩、把位與旋律目標只列出可選的；調跟著改變', () => {
     const { onGenerate, submit } = setUp();
     const select = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name });
     const listed = (name: string) => [...select(name).options].map(({ text }) => text);
     expect([listed('和弦按法'), listed('和弦色彩'), listed('把位')]).toEqual([['開放'], ['三和弦', '七和弦'], ['開放']]);
+    expect(listed('旋律目標')).toEqual(['無', '交替撥弦']);
     fireEvent.click(screen.getByRole('radio', { name: '中階' }));
     expect(listed('和弦按法')).toEqual(['開放', '封閉']);
     expect(listed('把位')).toEqual(['開放', '第 5 把位', '第 7 把位']);
     fireEvent.change(select('把位'), { target: { value: 'fret7' } });
+    expect(listed('旋律目標')).toEqual(['無', '交替撥弦', '圓滑音']);
+    fireEvent.change(select('旋律目標'), { target: { value: 'legato' } });
     fireEvent.change(select('和弦按法'), { target: { value: 'barre' } });
     fireEvent.change(select('和弦色彩'), { target: { value: 'seventh' } });
     expect(choices('調')).toEqual(['C', 'G', 'D', 'A', 'E']);
@@ -78,6 +81,7 @@ describe('SettingsPanel', () => {
       chordVoicing: 'barre',
       chordColor: 'seventh',
       position: 'fret7',
+      melodyGoal: 'legato',
     });
     fireEvent.click(screen.getByRole('radio', { name: '爵士' }));
     expect(listed('和弦色彩')).toEqual(['七和弦']);

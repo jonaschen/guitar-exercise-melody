@@ -1,26 +1,30 @@
 import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
 import { toAlphaTex, TRACK } from '../../src/adapters/alphatab/toAlphaTex';
-import type { Exercise } from '../../src/domain/exercise';
+import type { Exercise, ExerciseRequest } from '../../src/domain/exercise';
 import { STRING_NUMBERS } from '../../src/domain/fretboard';
 import { generateExercise } from '../../src/generation/generateExercise';
 
-function generate(key: string, seed: number): Exercise {
+function generateWith(change: Partial<ExerciseRequest>): { exercise: Exercise } {
   const result = generateExercise({
     genre: 'pop',
     level: 'beginner',
-    key,
+    key: 'G',
     tempo: 80,
-    barCount: seed % 2 === 0 ? 4 : 8,
+    barCount: 4,
     chordVoicing: 'open',
     chordColor: 'triad',
     position: 'open',
     melodyGoal: 'none',
-    seed,
+    seed: 0,
+    ...change,
   });
   if (!result.ok) throw new Error(result.reason);
-  return result.exercise;
+  return result;
 }
+
+const generate = (key: string, seed: number): Exercise =>
+  generateWith({ key, seed, barCount: seed % 2 === 0 ? 4 : 8 }).exercise;
 
 function parse(exercise: Exercise) {
   const importer = new alphaTab.importer.AlphaTexImporter();
@@ -81,4 +85,31 @@ describe.each(['G', 'D', 'A'])('產生的 30 首 %s 調曲子交給 AlphaTab', (
       expect(new Map(diagrams as [string, number[]][])).toEqual(new Map(expected));
     }
   });
+});
+
+describe('產生的圓滑音交給 AlphaTab', () => {
+  it.each([['pop', 'G', 'triad', 4], ['blues', 'A', 'seventh', 12], ['jazz', 'C', 'seventh', 4]] as const)(
+    '%s：30 首都沒有診斷訊息，每個圓滑音都連到下一個音',
+    (genre, key, chordColor, barCount) => {
+      for (let seed = 0; seed < 30; seed++) {
+        const { exercise } = generateWith({ genre, level: 'intermediate', key, chordColor, barCount, melodyGoal: 'legato', seed });
+        const { diagnostics, beatsOf } = parse(exercise);
+        expect(diagnostics).toEqual([]);
+        const notes = beatsOf(TRACK.melody).map((beat) => beat.notes[0] ?? null);
+        const linked = notes.map((note, index) => {
+          if (!note) return undefined;
+          const next = notes[index + 1];
+          if (note.slideTarget && note.slideTarget === next) return 'slide';
+          if (note.hammerPullDestination && note.hammerPullDestination === next) {
+            return next.realValue > note.realValue ? 'hammerOn' : 'pullOff';
+          }
+          return undefined;
+        });
+        const expected = exercise.bars.flatMap((bar) =>
+          bar.melody.map((event) => (event.kind === 'note' ? event.slur : undefined)),
+        );
+        expect(linked).toEqual(expected);
+      }
+    },
+  );
 });

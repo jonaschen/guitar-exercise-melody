@@ -16,6 +16,7 @@ import { GENRES } from './genres';
 import { generateHarmony, playableProgressions } from './harmonyGenerator';
 import { LEVELS, type LevelLimits } from './levels';
 import { generateMelody } from './melodyGenerator';
+import { MELODY_GOALS } from './melodyGoals';
 import type { ChordShape } from './openChords';
 import { seededRandom, type Random } from './random';
 import { generateRhythm } from './rhythmGenerator';
@@ -36,9 +37,10 @@ export function generateExercise(request: ExerciseRequest): GenerationResult {
   if (conflict) return failure(conflict);
 
   const random = seededRandom(request.seed);
+  const { isPractised } = MELODY_GOALS[request.melodyGoal];
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const exercise = compose(request, genre, limits, random);
-    if (exercise && findViolations(exercise).length === 0) return { ok: true, exercise };
+    if (exercise && isPractised(exercise.bars) && findViolations(exercise).length === 0) return { ok: true, exercise };
   }
   const { min, max } = POSITION_FRETS[request.position];
   return failure(`在第 ${min}–${max} 格內試了 ${MAX_ATTEMPTS} 次仍找不到合適的旋律，請換一首或改用其他把位`);
@@ -77,10 +79,14 @@ function compose(
   const { key, barCount } = request;
   const frets = POSITION_FRETS[request.position];
   const harmony = generateHarmony({ key, barCount, ...harmonyFor(genre, request) }, random);
-  const rhythm = generateRhythm(barCount, genre.rhythms[request.level], random);
+  const { rhythmsFrom, moveWeight, articulate } = MELODY_GOALS[request.melodyGoal];
+  const rhythm = generateRhythm(barCount, rhythmsFrom(genre.rhythms[request.level]), random);
   const chords = harmony.map(({ chord }) => chord);
   const { scale, passingTones, chordToneBeats } = genre;
-  const melody = generateMelody({ key, scale, passingTones, chordToneBeats, chords, rhythm, frets, maxLeap }, random);
+  const melody = generateMelody(
+    { key, scale, passingTones, chordToneBeats, chords, rhythm, frets, maxLeap, moveWeight },
+    random,
+  );
   if (!melody) return null;
   const positions = solveFingering(
     melody.flat().filter((pitch) => pitch !== null),
@@ -94,7 +100,7 @@ function compose(
     generatorVersion: GENERATOR_VERSION,
     feel: genre.feel,
     bars: harmony.map((shape, bar) => ({
-      melody: toMelody(rhythm[bar]!, melody[bar]!, upcoming),
+      melody: articulate(toMelody(rhythm[bar]!, melody[bar]!, upcoming), random),
       ...accompany(shape, genre),
     })),
   };

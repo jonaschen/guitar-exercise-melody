@@ -48,7 +48,7 @@ const COMBINATIONS = (Object.keys(GENRES) as GenreId[]).flatMap((genre) =>
 
 /** 每個曲風與程度都跑同一套；新增曲風時自動套用。 */
 describe.each(COMBINATIONS)('GenreProfile 契約：%s、%s', (genre, level) => {
-  const { keys, barCounts, tempo, chordVoicings, chordColors, positions } = optionsFor(genre, level);
+  const { keys, barCounts, tempo, chordVoicings, chordColors, positions, melodyGoals } = optionsFor(genre, level);
   // 可選的調隨按法與色彩改變，所以三項一起列出
   const harmonies = chordVoicings.flatMap((chordVoicing) =>
     chordColors.flatMap((chordColor) =>
@@ -62,6 +62,7 @@ describe.each(COMBINATIONS)('GenreProfile 契約：%s、%s', (genre, level) => {
       level: constant(level),
       tempo: integer(tempo),
       position: constantFrom(...positions),
+      melodyGoal: constantFrom(...melodyGoals),
       barCount: constantFrom(...barCounts),
       seed: integer(),
     }),
@@ -237,6 +238,92 @@ describe('generateExercise：把位', () => {
   });
 });
 
+/** 一首曲子中相鄰的兩個音，中間沒有休止。跨小節也算。 */
+const pairsOf = (exercise: Exercise) => {
+  const events = eventsOf(exercise);
+  return events.slice(1).flatMap((to, index) => {
+    const from = events[index]!;
+    return from.kind === 'note' && to.kind === 'note' ? [{ from, to }] : [];
+  });
+};
+const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+describe('generateExercise：交替撥弦', () => {
+  it.each(COMBINATIONS)('%s、%s：跨弦與最短時值音符的平均比例都高於「無目標」', (genre, level) => {
+    const { keys, barCounts } = optionsFor(genre, level);
+    const songs = (melodyGoal: ExerciseRequest['melodyGoal']) =>
+      SEEDS.map((seed) => generate({ genre, level, key: keys[0]!, barCount: barCounts.at(-1)!, melodyGoal, seed }));
+    const shortest = Math.min(
+      ...songs('none').flatMap(eventsOf).map(({ value }) => durationOf(value)),
+    );
+    const crossing = (song: Exercise) =>
+      mean(pairsOf(song).map(({ from, to }) => Number(from.position.string !== to.position.string)));
+    const fast = (song: Exercise) => {
+      const notes = eventsOf(song).filter(({ kind }) => kind === 'note');
+      return mean(notes.map(({ value }) => Number(durationOf(value) === shortest)));
+    };
+    const [practice, plain] = [songs('alternatePicking'), songs('none')];
+    expect(mean(practice.map(crossing))).toBeGreaterThan(mean(plain.map(crossing)) + 0.1);
+    expect(mean(practice.map(fast))).toBeGreaterThan(mean(plain.map(fast)));
+  });
+});
+
+describe('generateExercise：圓滑音', () => {
+  const songsOf = (genre: GenreId) => {
+    const { keys, barCounts, positions } = optionsFor(genre, 'intermediate');
+    return positions.flatMap((position) =>
+      SEEDS.map((seed) =>
+        generate({
+          genre,
+          level: 'intermediate',
+          key: keys[seed % keys.length]!,
+          barCount: barCounts[0]!,
+          position,
+          melodyGoal: 'legato',
+          seed,
+        }),
+      ),
+    );
+  };
+
+  describe.each(Object.keys(GENRES) as GenreId[])('%s', (genre) => {
+    const songs = songsOf(genre);
+
+    it('每首平均每小節至少一次；槌音、勾音、滑音都會出現', () => {
+      const slurs = songs.map((song) => eventsOf(song).flatMap((event) => (event.kind === 'note' && event.slur) || []));
+      songs.forEach((song, index) => expect(slurs[index]!.length).toBeGreaterThanOrEqual(song.bars.length));
+      expect(new Set(slurs.flat())).toEqual(new Set(['hammerOn', 'pullOff', 'slide']));
+    });
+
+    it('正拍一律撥弦；撥一次最多連兩次，滑音前後不再連', () => {
+      for (const { melody } of songs.flatMap((song) => song.bars)) {
+        const slurs = melody.map((event) => (event.kind === 'note' ? event.slur : undefined));
+        for (const [index, slur] of slurs.entries()) {
+          if (!slur) continue;
+          expect(melody[index + 1]!.start % 960).not.toBe(0);
+          expect(slurs[index + 1] && slurs[index + 2]).toBeUndefined();
+          if (slur === 'slide') expect([slurs[index - 1], slurs[index + 1]]).toEqual([undefined, undefined]);
+        }
+      }
+    });
+
+    it('滑音只滑 1 到 2 格，出發的音至少有八分音符長，才聽得出來', () => {
+      const slides = songs.flatMap(pairsOf).filter(({ from }) => from.slur === 'slide');
+      for (const { from, to } of slides) {
+        expect(to.position.fret - from.position.fret).toBeLessThanOrEqual(2);
+        expect(durationOf(from.value)).toBeGreaterThanOrEqual(480);
+      }
+    });
+  });
+
+  it('沒選圓滑音時，譜上沒有圓滑音', () => {
+    for (const melodyGoal of ['none', 'alternatePicking'] as const) {
+      const events = SEEDS.flatMap((seed) => eventsOf(generate({ level: 'intermediate', melodyGoal, seed })));
+      expect(events.filter((event) => event.kind === 'note' && event.slur)).toEqual([]);
+    }
+  });
+});
+
 describe('generateExercise：流行、初階', () => {
   it('固定 seed 的結果沒有改變；刻意修改規則時，遞增產生器版本並更新快照', () => {
     const bars = generate({ seed: 2 }).bars.map(({ chords, melody }) => {
@@ -394,7 +481,7 @@ describe('generateExercise：無法產生', () => {
     ['初階不能用封閉和弦', { chordVoicing: 'barre' as const }, '和弦按法'],
     ['藍調固定七和弦', { genre: 'blues' as const, key: 'E', barCount: 12, chordColor: 'triad' as const }, '和弦色彩'],
     ['初階只有開放把位', { position: 'fret5' as const }, '把位'],
-    ['尚未提供的旋律目標', { melodyGoal: 'legato' as const }, '旋律目標'],
+    ['初階不能練圓滑音', { melodyGoal: 'legato' as const }, '旋律目標'],
     ['速度超出初階範圍', { tempo: 120 }, '60–90'],
     ['速度超出中階範圍', { level: 'intermediate' as const, tempo: 141 }, '60–140'],
     ['小節數不符', { barCount: 5 }, '4、8'],

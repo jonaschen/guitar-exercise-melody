@@ -2,7 +2,7 @@ import type { Part } from '../application/mixer';
 import type { CountStyle } from '../application/countGuide';
 import type { MetronomeMode } from '../application/practice';
 import { optionsFor } from '../application/exerciseStudio';
-import type { ChordColor, ChordVoicing, ExerciseRequest, GenreId, LevelId, PositionId } from '../domain/exercise';
+import type { ChordColor, ChordVoicing, ExerciseRequest, GenreId, LevelId, MelodyGoal, PositionId } from '../domain/exercise';
 
 export const GENRE_LABELS: Record<GenreId, string> = { pop: '流行', blues: '藍調', jazz: '爵士' };
 export const LEVEL_LABELS: Record<LevelId, string> = { beginner: '初階', intermediate: '中階' };
@@ -12,6 +12,11 @@ export const POSITION_LABELS: Record<PositionId, string> = {
   open: '開放',
   fret5: '第 5 把位',
   fret7: '第 7 把位',
+};
+export const MELODY_GOAL_LABELS: Record<MelodyGoal, string> = {
+  none: '無',
+  alternatePicking: '交替撥弦',
+  legato: '圓滑音',
 };
 export const PART_LABELS: Record<Part, string> = {
   melody: '旋律',
@@ -36,17 +41,18 @@ export const tempoLabel = (tempo: number) => `${tempo} BPM`;
 
 /**
  * 目前這首曲子的設定，例如「流行・初階・G 大調・80 BPM・4 小節・編號 77」。
- * 找回曲子要用相同的設定，所以和弦按法、色彩與把位和預設不同時也要寫出來。
+ * 找回曲子要用相同的設定，所以按法、色彩、把位與旋律目標和預設不同時也要寫出來。
  */
 export function describeExercise(request: ExerciseRequest): string {
-  const { genre, level, chordVoicing, chordColor, position, key, tempo, barCount, seed } = request;
-  const { chordVoicings, chordColors, positions } = optionsFor(genre, level);
+  const { genre, level, chordVoicing, chordColor, position, melodyGoal, key, tempo, barCount, seed } = request;
+  const { chordVoicings, chordColors, positions, melodyGoals } = optionsFor(genre, level);
   return [
     GENRE_LABELS[genre],
     LEVEL_LABELS[level],
     ...(chordVoicing === chordVoicings[0] ? [] : [`${CHORD_VOICING_LABELS[chordVoicing]}和弦`]),
     ...(chordColor === chordColors[0] ? [] : [CHORD_COLOR_LABELS[chordColor]]),
     ...(position === positions[0] ? [] : [POSITION_LABELS[position]]),
+    ...(melodyGoal === melodyGoals[0] ? [] : [MELODY_GOAL_LABELS[melodyGoal]]),
     keyLabel(genre, key),
     tempoLabel(tempo),
     barCountLabel(barCount),

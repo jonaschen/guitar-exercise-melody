@@ -1,8 +1,10 @@
 import { positionsFor, type FretRange, type MidiPitch } from '../domain/fretboard';
 import { chordTones, pitchClassOf, type Chord } from '../domain/harmony';
 import { durationOf, inSequence, TICKS_PER_QUARTER, type NoteValue, type Tick } from '../domain/time';
+import { positionOf } from './fingeringSolver';
 import type { GenreProfile, RhythmPattern } from './genreProfile';
 import type { Random } from './random';
+import type { Move } from './slurs';
 
 export interface MelodyOptions extends Pick<GenreProfile, 'scale' | 'passingTones' | 'chordToneBeats'> {
   key: string;
@@ -11,6 +13,8 @@ export interface MelodyOptions extends Pick<GenreProfile, 'scale' | 'passingTone
   rhythm: readonly RhythmPattern[];
   frets: FretRange;
   maxLeap: number;
+  /** 練習目標對「上一個音接這個音」的加權 */
+  moveWeight?: (move: Move) => number;
 }
 
 /** 選音的偏好。數字越大越常出現，依試聽結果調整。 */
@@ -35,7 +39,7 @@ const TASTE = {
 
 /** 每小節的音高，休止為 null。走到沒有音可選時回傳 null，由呼叫端重選。 */
 export function generateMelody(options: MelodyOptions, random: Random): (MidiPitch | null)[][] | null {
-  const { chords, rhythm, maxLeap, chordToneBeats } = options;
+  const { chords, rhythm, maxLeap, chordToneBeats, frets, moveWeight = () => 1 } = options;
   const tonic = pitchClassOf(options.key);
   const inKey = (steps: readonly number[]) => steps.map((step) => (tonic + step) % 12);
   const [scale, passing] = [inKey(options.scale), inKey(options.passingTones)];
@@ -62,9 +66,20 @@ export function generateMelody(options: MelodyOptions, random: Random): (MidiPit
           : chordToneBeats.includes(start)
             ? chord
             : [...scale, ...chord, ...(canPass ? passing : [])];
+      const before = pattern[index - 1];
+      const previous = played.at(-1);
+      const connection = (pitch: MidiPitch) =>
+        before && !before.rest && previous !== undefined
+          ? moveWeight({
+              from: positionOf(previous, frets)!,
+              fromValue: before.value,
+              to: positionOf(pitch, frets)!,
+              start,
+            })
+          : 1;
       const weights: number[] = range.map((pitch) =>
         targets.includes(pitch % 12) && fits(pitch, played, reach)
-          ? preference(pitch, played, center) * chordToneWeight(chord.includes(pitch % 12), start)
+          ? preference(pitch, played, center) * chordToneWeight(chord.includes(pitch % 12), start) * connection(pitch)
           : 0,
       );
       const pitch = pickWeighted(range, weights, random);

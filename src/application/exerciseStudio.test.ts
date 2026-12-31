@@ -69,14 +69,15 @@ describe('ExerciseStudio', () => {
 });
 
 describe('withinOptions', () => {
-  it('換成固定七和弦的曲風或沒有封閉和弦與高把位的程度時，改成可選的，調也依改過的按法決定', () => {
-    const barre = { ...DEFAULT_SETTINGS, level: 'intermediate', key: 'C', chordVoicing: 'barre', position: 'fret7' } as const;
+  it('換成固定七和弦的曲風或沒有封閉和弦、高把位與圓滑音的程度時，改成可選的，調也依改過的按法決定', () => {
+    const barre = { ...DEFAULT_SETTINGS, level: 'intermediate', key: 'C', chordVoicing: 'barre', position: 'fret7', melodyGoal: 'legato' } as const;
     expect(withinOptions(barre)).toEqual(barre);
     expect(withinOptions({ ...barre, level: 'beginner' })).toEqual({
       ...barre,
       level: 'beginner',
       chordVoicing: 'open',
       position: 'open',
+      melodyGoal: 'none',
       key: 'G',
     });
     expect(withinOptions({ ...barre, genre: 'jazz' })).toEqual({ ...barre, genre: 'jazz', chordColor: 'seventh' });
