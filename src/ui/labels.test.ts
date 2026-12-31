@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import type { ExerciseRequest } from '../domain/exercise';
+import { describeExercise } from './labels';
+
+const request: ExerciseRequest = {
+  genre: 'pop',
+  level: 'intermediate',
+  key: 'G',
+  tempo: 80,
+  barCount: 4,
+  chordVoicing: 'open',
+  chordColor: 'triad',
+  position: 'open',
+  melodyGoal: 'none',
+  seed: 77,
+};
+
+describe('describeExercise', () => {
+  it('和弦按法與色彩和預設不同時才寫出來', () => {
+    expect(describeExercise(request)).toBe('流行・中階・G 大調・80 BPM・4 小節・編號 77');
+    expect(describeExercise({ ...request, chordVoicing: 'barre', chordColor: 'seventh' })).toBe(
+      '流行・中階・封閉和弦・七和弦・G 大調・80 BPM・4 小節・編號 77',
+    );
+  });
+
+  it('藍調與爵士固定七和弦，不必寫出來', () => {
+    expect(describeExercise({ ...request, genre: 'jazz', chordColor: 'seventh' })).toBe(
+      '爵士・中階・G 大調・80 BPM・4 小節・編號 77',
+    );
+  });
+});

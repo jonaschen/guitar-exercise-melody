@@ -5,6 +5,9 @@ export type GenreId = 'pop' | 'blues' | 'jazz';
 export type LevelId = 'beginner' | 'intermediate';
 export type PositionId = 'open' | 'fret5' | 'fret7';
 
+export type ChordVoicing = 'open' | 'barre';
+export type ChordColor = 'triad' | 'seventh';
+
 /** 各把位使用的格數（設計規劃 5.2）。 */
 export const POSITION_FRETS: Record<PositionId, FretRange> = {
   open: { min: 0, max: 4 },
@@ -20,8 +23,8 @@ export interface ExerciseRequest {
   /** 四分音符 BPM */
   tempo: number;
   barCount: number;
-  chordVoicing: 'open' | 'barre';
-  chordColor: 'triad' | 'seventh';
+  chordVoicing: ChordVoicing;
+  chordColor: ChordColor;
   position: PositionId;
   melodyGoal: 'none' | 'alternatePicking' | 'legato';
   seed: number;

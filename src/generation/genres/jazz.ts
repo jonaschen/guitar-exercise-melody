@@ -10,6 +10,7 @@ export const jazz: GenreProfile = {
   feel: 'swing',
   barCounts: [4, 8],
   progressions: [[ii, V, I, I]],
+  chordColors: ['seventh'],
   scale: [0, 2, 4, 5, 7, 9, 11], // 大調音階
   passingTones: [],
   chordToneBeats: [0, 2 * TICKS_PER_QUARTER], // 第 1、3 拍踩在和弦音上，旋律才聽得出和弦在換

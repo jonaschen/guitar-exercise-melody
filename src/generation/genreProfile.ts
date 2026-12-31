@@ -1,4 +1,4 @@
-import type { DrumPiece, Feel, LevelId } from '../domain/exercise';
+import type { ChordColor, DrumPiece, Feel, LevelId } from '../domain/exercise';
 import type { ChordQuality } from '../domain/harmony';
 import type { NoteValue, Tick } from '../domain/time';
 
@@ -33,6 +33,8 @@ export interface GenreProfile {
   feel: Feel;
   barCounts: readonly number[];
   progressions: readonly Progression[];
+  /** 可以選的和弦色彩，第一個是預設 */
+  chordColors: readonly ChordColor[];
   /** 旋律在和弦音以外可以使用的音，以高於主音幾個半音表示 */
   scale: readonly number[];
   /** 只能短暫經過的音，表示法同上：在正拍之間彈一下，下一個音緊接著走到隔壁的半音 */

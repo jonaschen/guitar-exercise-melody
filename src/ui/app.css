@@ -192,6 +192,25 @@ h2 {
   font-size: 0.875rem;
 }
 
+.select-field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.select-field + .select-field {
+  margin-top: 8px;
+}
+
+.select-field label {
+  font-weight: 600;
+}
+
+.select-field select {
+  width: 110px;
+}
+
 .choice-group {
   display: flex;
   flex-wrap: wrap;

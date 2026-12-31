@@ -1,5 +1,5 @@
 import type { Bar, ChordEvent, DrumEvent, DrumPiece, Exercise, MelodyEvent } from '../../domain/exercise';
-import { STRING_NUMBERS } from '../../domain/fretboard';
+import { STRING_NUMBERS, type Voicing } from '../../domain/fretboard';
 import { isFlatFifth, parseChord } from '../../domain/harmony';
 import type { NoteValue } from '../../domain/time';
 
@@ -67,9 +67,19 @@ function chordDefinitions(bars: Bar[]): string[] {
     .flatMap((bar) => bar.chords)
     .map(({ symbol, voicing }) => {
       const frets = STRING_NUMBERS.map((string) => voicing[string] ?? 'x').join(' ');
-      return `\\chord ("${symbol}" ${frets})`;
+      return `\\chord ("${symbol}" ${frets})${diagram(voicing)}`;
     });
   return [...new Set(definitions)];
+}
+
+/**
+ * 封閉按法的和弦圖由食指封住的那一格開始畫，並在左邊標出是第幾格，同一種手型在任何位置看起來都相同。
+ * AlphaTab 只畫 5 格，而且由中間開始畫時，上方的數字也改由那一格算起，所以不能只在放不下時才這樣做。
+ */
+function diagram(voicing: Voicing): string {
+  const frets = STRING_NUMBERS.map((string) => voicing[string]).filter((fret) => fret !== null);
+  const lowest = Math.min(...frets);
+  return lowest === 0 ? '' : ` {firstfret ${lowest} barre ${lowest}}`;
 }
 
 /** 和弦名稱只標在轉換處。 */

@@ -31,11 +31,11 @@ describe('SettingsPanel', () => {
     expect(choices('調')).toEqual(['D', 'A', 'E']);
     expect(choices('長度')).toEqual(['12 小節']);
     submit();
-    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, genre: 'blues', key: 'D', tempo: 66, barCount: 12 });
+    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, genre: 'blues', key: 'D', tempo: 66, barCount: 12, chordColor: 'seventh' });
 
     fireEvent.click(screen.getByRole('radio', { name: '流行' }));
     submit();
-    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, key: 'D', tempo: 66, barCount: 4 });
+    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, key: 'D', tempo: 66, barCount: 4, chordColor: 'seventh' });
   });
 
   it('速度只能在 60–90 BPM', () => {
@@ -57,6 +57,27 @@ describe('SettingsPanel', () => {
     fireEvent.click(screen.getByRole('radio', { name: '初階' }));
     submit();
     expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, tempo: 90 });
+  });
+
+  it('和弦按法與色彩只列出可選的；調跟著改變', () => {
+    const { onGenerate, submit } = setUp();
+    const select = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name });
+    const listed = (name: string) => [...select(name).options].map(({ text }) => text);
+    expect([listed('和弦按法'), listed('和弦色彩')]).toEqual([['開放'], ['三和弦', '七和弦']]);
+    fireEvent.click(screen.getByRole('radio', { name: '中階' }));
+    expect(listed('和弦按法')).toEqual(['開放', '封閉']);
+    fireEvent.change(select('和弦按法'), { target: { value: 'barre' } });
+    fireEvent.change(select('和弦色彩'), { target: { value: 'seventh' } });
+    expect(choices('調')).toEqual(['C', 'G', 'D', 'A', 'E']);
+    submit();
+    expect(onGenerate).toHaveBeenLastCalledWith({
+      ...DEFAULT_SETTINGS,
+      level: 'intermediate',
+      chordVoicing: 'barre',
+      chordColor: 'seventh',
+    });
+    fireEvent.click(screen.getByRole('radio', { name: '爵士' }));
+    expect(listed('和弦色彩')).toEqual(['七和弦']);
   });
 
   it('改變設定時不會產生，按下按鈕才以目前的設定產生', () => {

@@ -1,28 +1,35 @@
 import type { Exercise, ExerciseRequest } from '../domain/exercise';
 import { generateExercise } from '../generation/generateExercise';
-import { optionsFor } from '../generation/options';
+import { chosen, optionsFor } from '../generation/options';
 import type { ExerciseView, Unsubscribe } from './ports';
 
 export { optionsFor } from '../generation/options';
 
 /** 使用者目前可以選的設定。其餘的練習目標隨 Story 加入。 */
-export type ExerciseSettings = Pick<ExerciseRequest, 'genre' | 'level' | 'key' | 'tempo' | 'barCount'>;
+export type ExerciseSettings = Pick<
+  ExerciseRequest,
+  'genre' | 'level' | 'chordVoicing' | 'chordColor' | 'key' | 'tempo' | 'barCount'
+>;
 
 export const DEFAULT_SETTINGS: ExerciseSettings = {
   genre: 'pop',
   level: 'beginner',
+  chordVoicing: 'open',
+  chordColor: 'triad',
   key: 'G',
   tempo: 80,
   barCount: 4,
 };
 /** 換曲風或程度後，把不能選的設定換成第一個可選的，速度換成最接近的，其餘保留。 */
 export function withinOptions(settings: ExerciseSettings): ExerciseSettings {
-  const { keys, barCounts, tempo } = optionsFor(settings.genre, settings.level);
+  const { keys, barCounts, tempo, chordVoicings, chordColors } = optionsFor(settings.genre, settings.level, settings);
   return {
     ...settings,
-    key: keys.includes(settings.key) ? settings.key : keys[0]!,
+    chordVoicing: chosen(chordVoicings, settings.chordVoicing),
+    chordColor: chosen(chordColors, settings.chordColor),
+    key: chosen(keys, settings.key),
     tempo: Math.min(tempo.max, Math.max(tempo.min, settings.tempo)),
-    barCount: barCounts.includes(settings.barCount) ? settings.barCount : barCounts[0]!,
+    barCount: chosen(barCounts, settings.barCount),
   };
 }
 
@@ -76,8 +83,6 @@ export class ExerciseStudio {
   #generate(settings: ExerciseSettings, seed: number): void {
     const result = generateExercise({
       ...settings,
-      chordVoicing: 'open',
-      chordColor: 'triad',
       position: 'open',
       melodyGoal: 'none',
       seed,

@@ -2,7 +2,7 @@ import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
 import { sampleExercise } from './sampleExercise';
 import type { Bar, Exercise } from '../../domain/exercise';
-import { pitchAt, STRING_NUMBERS } from '../../domain/fretboard';
+import { pitchAt, STRING_NUMBERS, type Voicing } from '../../domain/fretboard';
 import { BAR_TICKS, durationOf, type NoteValue } from '../../domain/time';
 import { toAlphaTex, TRACK } from './toAlphaTex';
 
@@ -137,6 +137,27 @@ describe('toAlphaTex：固定曲子沒用到的時值', () => {
     const { diagnostics, beats } = parse(exercise);
     expect(diagnostics).toEqual([]);
     expect(parsedMelodyOf(beats(TRACK.melody))).toEqual(melodyOf(exercise));
+  });
+});
+
+describe('toAlphaTex：和弦圖', () => {
+  const diagramOf = (symbol: string, voicing: Voicing) => {
+    const [bar] = sampleExercise.bars;
+    const bars = [{ ...bar!, chords: bar!.chords.map((chord) => ({ ...chord, symbol, voicing })) }];
+    const { score, diagnostics } = parse({ ...sampleExercise, bars });
+    expect(diagnostics).toEqual([]);
+    const [chord] = score.tracks[TRACK.chords]!.staves[0]!.chords!.values();
+    return { firstFret: chord!.firstFret, barreFrets: chord!.barreFrets };
+  };
+
+  it('封閉按法由食指封住的那一格開始畫', () => {
+    expect(diagramOf('F', { 6: 1, 5: 3, 4: 3, 3: 2, 2: 1, 1: 1 })).toEqual({ firstFret: 1, barreFrets: [1] });
+    expect(diagramOf('C', { 6: null, 5: 3, 4: 5, 3: 5, 2: 5, 1: 3 })).toEqual({ firstFret: 3, barreFrets: [3] });
+    expect(diagramOf('D', { 6: null, 5: 5, 4: 7, 3: 7, 2: 7, 1: 5 })).toEqual({ firstFret: 5, barreFrets: [5] });
+  });
+
+  it('開放按法不標', () => {
+    expect(diagramOf('Dm7', { 6: null, 5: null, 4: 0, 3: 2, 2: 1, 1: 1 })).toEqual({ firstFret: 1, barreFrets: [] });
   });
 });
 
