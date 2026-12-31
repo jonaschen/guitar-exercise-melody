@@ -19,7 +19,7 @@ describe('SettingsPanel', () => {
   it('只顯示已完成的選項', () => {
     setUp();
     expect(choices('曲風')).toEqual(['流行', '藍調', '爵士']);
-    expect(choices('程度')).toEqual(['初階']);
+    expect(choices('程度')).toEqual(['初階', '中階']);
     expect(choices('調')).toEqual(['G', 'D', 'A']);
     expect(choices('長度')).toEqual(['4 小節', '8 小節']);
   });
@@ -44,6 +44,19 @@ describe('SettingsPanel', () => {
     expect([tempo.min, tempo.max, tempo.step]).toEqual(['60', '90', '1']);
     fireEvent.change(tempo, { target: { value: '72' } });
     expect(screen.getByText('72 BPM')).toBeTruthy();
+  });
+
+  it('選中階後速度可到 140 BPM；換回初階時降到 90', () => {
+    const { onGenerate, submit } = setUp();
+    const tempo = screen.getByRole<HTMLInputElement>('slider', { name: '速度' });
+    fireEvent.click(screen.getByRole('radio', { name: '中階' }));
+    expect([tempo.min, tempo.max]).toEqual(['60', '140']);
+    fireEvent.change(tempo, { target: { value: '132' } });
+    submit();
+    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, level: 'intermediate', tempo: 132 });
+    fireEvent.click(screen.getByRole('radio', { name: '初階' }));
+    submit();
+    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, tempo: 90 });
   });
 
   it('改變設定時不會產生，按下按鈕才以目前的設定產生', () => {

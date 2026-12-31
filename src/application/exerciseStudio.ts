@@ -15,12 +15,13 @@ export const DEFAULT_SETTINGS: ExerciseSettings = {
   tempo: 80,
   barCount: 4,
 };
-/** 換曲風或程度後，把不能選的設定換成第一個可選的，其餘保留。 */
+/** 換曲風或程度後，把不能選的設定換成第一個可選的，速度換成最接近的，其餘保留。 */
 export function withinOptions(settings: ExerciseSettings): ExerciseSettings {
-  const { keys, barCounts } = optionsFor(settings.genre, settings.level);
+  const { keys, barCounts, tempo } = optionsFor(settings.genre, settings.level);
   return {
     ...settings,
     key: keys.includes(settings.key) ? settings.key : keys[0]!,
+    tempo: Math.min(tempo.max, Math.max(tempo.min, settings.tempo)),
     barCount: barCounts.includes(settings.barCount) ? settings.barCount : barCounts[0]!,
   };
 }

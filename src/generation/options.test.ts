@@ -5,10 +5,11 @@ import { optionsFor } from './options';
 
 describe('optionsFor', () => {
   const options = optionsFor('pop', 'beginner');
+  const levels = ['beginner', 'intermediate'] as const;
 
   it('只列出已完成的曲風與程度', () => {
     expect(options.genres).toEqual(['pop', 'blues', 'jazz']);
-    expect(options.levels).toEqual(['beginner']);
+    expect(options.levels).toEqual(['beginner', 'intermediate']);
   });
 
   it('流行、初階：調是 G、D、A，速度 60–90，4 或 8 小節', () => {
@@ -23,14 +24,21 @@ describe('optionsFor', () => {
     expect(optionsFor('jazz', 'beginner')).toMatchObject({ keys: ['C', 'G', 'D'], barCounts: [4, 8] });
   });
 
-  it.each(options.genres)('%s：列出的每一種組合都能產生，速度包含頭尾', (genre) => {
-    const options = optionsFor(genre, 'beginner');
+  it('中階的速度是 60–140，調與長度和初階相同', () => {
+    for (const genre of options.genres) {
+      const beginner = optionsFor(genre, 'beginner');
+      expect(optionsFor(genre, 'intermediate')).toEqual({ ...beginner, tempo: { min: 60, max: 140 } });
+    }
+  });
+
+  it.each(options.genres.flatMap((genre) => levels.map((level) => [genre, level] as const)))('%s、%s：列出的每一種組合都能產生，速度包含頭尾', (genre, level) => {
+    const options = optionsFor(genre, level);
     for (const key of options.keys) {
       for (const barCount of options.barCounts) {
         for (const tempo of [options.tempo.min, options.tempo.max]) {
           const result = generateExercise({
             genre,
-            level: 'beginner',
+            level,
             key,
             tempo,
             barCount,

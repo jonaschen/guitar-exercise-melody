@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Exercise } from '../domain/exercise';
-import { DEFAULT_SEED, DEFAULT_SETTINGS, ExerciseStudio, parseSeed } from './exerciseStudio';
+import { DEFAULT_SEED, DEFAULT_SETTINGS, ExerciseStudio, parseSeed, withinOptions } from './exerciseStudio';
 
 function setUp() {
   const shown: Exercise[] = [];
@@ -58,6 +58,14 @@ describe('ExerciseStudio', () => {
     unsubscribe();
     studio.generate(DEFAULT_SETTINGS);
     expect(listener).toHaveBeenCalledOnce();
+  });
+});
+
+describe('withinOptions', () => {
+  it('換回速度較慢的程度時，超出的速度改成最快的，其餘保留', () => {
+    const settings = { ...DEFAULT_SETTINGS, key: 'A', tempo: 130 };
+    expect(withinOptions({ ...settings, level: 'intermediate' })).toEqual({ ...settings, level: 'intermediate' });
+    expect(withinOptions(settings)).toEqual({ ...settings, tempo: 90 });
   });
 });
 
