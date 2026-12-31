@@ -110,6 +110,12 @@ button {
   align-items: center;
 }
 
+.notations {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
 .mixer {
   display: flex;
   flex-wrap: wrap;

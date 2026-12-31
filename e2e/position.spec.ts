@@ -23,6 +23,8 @@ test('選第 7 把位時，旋律的六線譜只有 7–10 格，並能播放', 
   await page.getByRole('radio', { name: '中階' }).check();
   await page.getByRole('combobox', { name: '把位' }).selectOption('第 7 把位');
   await page.getByRole('combobox', { name: '數拍' }).selectOption('關閉'); // 譜上只留下格數
+  await page.getByRole('checkbox', { name: '六線譜' }).check();
+  await page.getByRole('checkbox', { name: '簡譜' }).uncheck(); // 簡譜的數字會和格數混在一起
   await page.getByRole('button', { name: '產生練習曲' }).click();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(/^流行・中階・第 7 把位・G 大調/);
   // 換曲後要一點時間才畫好，在那之前讀到的是舊譜或空白，所以重讀到符合為止

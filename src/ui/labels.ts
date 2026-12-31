@@ -1,8 +1,12 @@
+import type { Notation } from '../application/notation';
 import type { Part } from '../application/mixer';
 import type { CountStyle } from '../application/countGuide';
 import type { MetronomeMode } from '../application/practice';
 import { optionsFor, type ExerciseSettings } from '../application/exerciseStudio';
 import type { ChordColor, ChordVoicing, ExerciseRequest, GenreId, LevelId, MelodyGoal, PositionId } from '../domain/exercise';
+
+/** 旋律的譜面，由上到下。 */
+export const NOTATION_LABELS: Record<Notation, string> = { standard: '五線譜', numbered: '簡譜', tab: '六線譜' };
 
 export const GENRE_LABELS: Record<GenreId, string> = { pop: '流行', blues: '藍調', jazz: '爵士' };
 export const LEVEL_LABELS: Record<LevelId, string> = { beginner: '初階', intermediate: '中階' };
