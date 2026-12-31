@@ -130,7 +130,7 @@ for (const width of [1024, 1440]) {
     await page.goto('/');
     const scoreLeft = (await score(page).boundingBox())!.x;
     const controlsRight = await page
-      .locator('form :is(input, button, output, label)')
+      .locator('.settings-panel form :is(input, button, output, label)')
       .evaluateAll((controls) => Math.max(...controls.map((control) => control.getBoundingClientRect().right)));
     expect(controlsRight).toBeLessThan(scoreLeft);
   });
