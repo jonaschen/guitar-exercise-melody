@@ -117,8 +117,8 @@ test('數拍途中切換模式，會重新數完再開始', async ({ page }) => 
 
 test('從反拍開始時退回整拍再數，數拍時游標不動', async ({ page }) => {
   await page.getByRole('checkbox', { name: '預備拍' }).check();
-  // 編號 77 的旋律：第 1 小節 4 個四分音符，第 2 小節是二分、兩個八分、四分。
-  // 點譜會跳到那個音，所以由左往右點，直到第 7 個音，也就是第 2 小節第 3 拍的反拍
+  // 編號 77 的旋律：第 1 小節 4 個四分音符，第 2 小節是四分、兩個八分、二分。
+  // 點譜會跳到那個音，所以由左往右點，直到第 7 個音，也就是第 2 小節第 2 拍的反拍
   const cursor = (await page.locator('.at-cursor-beat').boundingBox())!;
   const notes = [cursor.x];
   for (let x = cursor.x + 10; notes.length < 7; x += 8) {
@@ -132,7 +132,7 @@ test('從反拍開始時退回整拍再數，數拍時游標不動', async ({ pa
 
   await playButton(page).click();
   await expect.poll(() => cursorX(page), { timeout: 1000 }).toBe(beat);
-  // 從第 3 拍開始要數 6 拍，共 4.5 秒
+  // 從第 2 拍開始要數 5 拍，共 3.75 秒
   await page.waitForTimeout(3000);
   expect(await cursorX(page)).toBe(beat);
   await expect.poll(() => cursorX(page)).toBeGreaterThan(beat + 5);
