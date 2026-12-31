@@ -73,6 +73,8 @@ test('只用鍵盤就能改設定並產生', async ({ page }) => {
   await page.keyboard.press('ArrowDown');
   await expect(focused).toHaveValue('seventh');
   await page.keyboard.press('Tab');
+  await expect(focused).toHaveAccessibleName('把位');
+  await page.keyboard.press('Tab');
   await page.keyboard.press('ArrowRight');
   await expect(focused).toHaveAccessibleName('D');
   await page.keyboard.press('Tab');

@@ -22,7 +22,7 @@ export const LEVELS: Partial<Record<LevelId, LevelLimits>> = {
     tempo: { min: 60, max: 140 },
     maxLeap: 12,
     chordVoicings: ['open', 'barre'],
-    positions: ['open'],
+    positions: ['open', 'fret5', 'fret7'],
     melodyGoals: ['none'],
   },
 };

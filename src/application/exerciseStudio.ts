@@ -8,7 +8,7 @@ export { optionsFor } from '../generation/options';
 /** 使用者目前可以選的設定。其餘的練習目標隨 Story 加入。 */
 export type ExerciseSettings = Pick<
   ExerciseRequest,
-  'genre' | 'level' | 'chordVoicing' | 'chordColor' | 'key' | 'tempo' | 'barCount'
+  'genre' | 'level' | 'chordVoicing' | 'chordColor' | 'position' | 'key' | 'tempo' | 'barCount'
 >;
 
 export const DEFAULT_SETTINGS: ExerciseSettings = {
@@ -16,17 +16,23 @@ export const DEFAULT_SETTINGS: ExerciseSettings = {
   level: 'beginner',
   chordVoicing: 'open',
   chordColor: 'triad',
+  position: 'open',
   key: 'G',
   tempo: 80,
   barCount: 4,
 };
 /** 換曲風或程度後，把不能選的設定換成第一個可選的，速度換成最接近的，其餘保留。 */
 export function withinOptions(settings: ExerciseSettings): ExerciseSettings {
-  const { keys, barCounts, tempo, chordVoicings, chordColors } = optionsFor(settings.genre, settings.level, settings);
+  const { keys, barCounts, tempo, chordVoicings, chordColors, positions } = optionsFor(
+    settings.genre,
+    settings.level,
+    settings,
+  );
   return {
     ...settings,
     chordVoicing: chosen(chordVoicings, settings.chordVoicing),
     chordColor: chosen(chordColors, settings.chordColor),
+    position: chosen(positions, settings.position),
     key: chosen(keys, settings.key),
     tempo: Math.min(tempo.max, Math.max(tempo.min, settings.tempo)),
     barCount: chosen(barCounts, settings.barCount),
@@ -83,7 +89,6 @@ export class ExerciseStudio {
   #generate(settings: ExerciseSettings, seed: number): void {
     const result = generateExercise({
       ...settings,
-      position: 'open',
       melodyGoal: 'none',
       seed,
     });
