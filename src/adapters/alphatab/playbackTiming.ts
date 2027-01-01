@@ -61,6 +61,14 @@ export function inFirstRound(tick: Tick, repeat: Repeat | null): Tick {
   return tick < end ? start + ((tick - start) % round) : tick - round * (repeat.rounds - 1);
 }
 
+/** 展開好幾輪後的位置在第幾輪，由 0 起算；沒有展開時都是 0。 */
+export function roundAt(tick: Tick, repeat: Repeat | null): number {
+  if (!repeat) return 0;
+  const start = (repeat.first - 1) * BAR_TICKS;
+  const length = (repeat.last - repeat.first + 1) * BAR_TICKS;
+  return Math.min(repeat.rounds - 1, Math.max(0, Math.floor((tick - start) / length)));
+}
+
 /** 每次產生播放資料時都套用指定的播放時間與反覆，包含 AlphaTab 自己決定重新載入的時候。 */
 export class TimedAlphaTabApi extends AlphaTabApi {
   timing: Timing = (tick) => tick;

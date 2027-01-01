@@ -1,26 +1,28 @@
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useId, useSyncExternalStore } from 'react';
 import type { Transport } from '../application/ports';
 import { effectiveTempo } from '../application/practice';
+import { SPEED_RANGE } from '../application/speedControl';
 import { tempoLabel } from './labels';
 import { useHotkeys } from './useHotkeys';
 
-/** 播放速度，單位是百分比；100 是曲子原本的速度。 */
-const SPEED = { min: 50, max: 120, step: 5, initial: 100 };
+/** 手動調整的單位是百分比；100 是曲子原本的速度。 */
+const SPEED = { min: SPEED_RANGE.min * 100, max: SPEED_RANGE.max * 100, step: 5 };
 
 interface PlaybackBarProps {
   transport: Transport;
   /** 曲子原本的速度，用來換算實際的 BPM */
   tempo: number;
-  /** 1 是原速 */
+  /** 目前的播放速度，1 是原速；漸進升速時會自己改變 */
+  speed: number;
   onSpeedChange: (ratio: number) => void;
 }
 
-export function PlaybackBar({ transport, tempo, onSpeedChange }: PlaybackBarProps) {
+export function PlaybackBar({ transport, tempo, speed: ratio, onSpeedChange }: PlaybackBarProps) {
   const { status, ...details } = useSyncExternalStore(
     (listener) => transport.onStateChange(listener),
     () => transport.getState(),
   );
-  const [speed, setSpeed] = useState(SPEED.initial);
+  const speed = Math.round(ratio * 100);
   const speedId = useId();
   const isPlaying = status === 'playing';
   const isReady = isPlaying || status === 'paused';
@@ -30,9 +32,7 @@ export function PlaybackBar({ transport, tempo, onSpeedChange }: PlaybackBarProp
     else if (isReady) transport.play();
   };
   const changeSpeed = (wanted: number) => {
-    const next = Math.min(SPEED.max, Math.max(SPEED.min, wanted));
-    setSpeed(next);
-    onSpeedChange(next / 100);
+    onSpeedChange(Math.min(SPEED.max, Math.max(SPEED.min, wanted)) / 100);
   };
   useHotkeys({
     ' ': togglePlayback,
@@ -60,7 +60,7 @@ export function PlaybackBar({ transport, tempo, onSpeedChange }: PlaybackBarProp
           onChange={(event) => changeSpeed(event.target.valueAsNumber)}
         />
         <output htmlFor={speedId}>
-          {speed}%（{tempoLabel(effectiveTempo(tempo, speed / 100))}）
+          {speed}%（{tempoLabel(effectiveTempo(tempo, ratio))}）
         </output>
       </div>
       {'progress' in details && (

@@ -25,6 +25,11 @@ export type TransportState =
 /** 開啟網站時，預備拍是否開啟；畫面與播放器都由這裡取得。 */
 export const COUNT_IN_AT_START = true;
 
+/** 循環播放時，每播完一輪通知一次。 */
+export interface RoundCounter {
+  onRound(listener: () => void): Unsubscribe;
+}
+
 export interface Transport {
   play(): void;
   pause(): void;
