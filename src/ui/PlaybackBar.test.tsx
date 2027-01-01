@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Transport, TransportState } from '../application/ports';
@@ -5,7 +6,7 @@ import { PlaybackBar } from './PlaybackBar';
 
 afterEach(cleanup);
 
-function setUp(initial: TransportState) {
+function setUp(initial: TransportState, speed = 1) {
   let state = initial;
   const listeners = new Set<() => void>();
   const transport = {
@@ -27,9 +28,17 @@ function setUp(initial: TransportState) {
       listeners.forEach((listener) => listener());
     });
   const onSpeedChange = vi.fn();
+  const Bar = () => {
+    const [ratio, setRatio] = useState(speed);
+    const change = (next: number) => {
+      setRatio(next);
+      onSpeedChange(next);
+    };
+    return <PlaybackBar transport={transport} tempo={80} speed={ratio} onSpeedChange={change} />;
+  };
   const { unmount } = render(
     <>
-      <PlaybackBar transport={transport} tempo={80} onSpeedChange={onSpeedChange} />
+      <Bar />
       <button type="button">其他按鈕</button>
       <input aria-label="文字" />
     </>,
@@ -137,6 +146,11 @@ describe('播放速度', () => {
     fireEvent.change(speed(), { target: { value: '70' } });
     expect(onSpeedChange).toHaveBeenLastCalledWith(0.7);
     expect(screen.getByText('70%（56 BPM）')).toBeTruthy();
+  });
+
+  it('漸進升速的速度不在 5% 的格子上時，仍顯示實際的 BPM', () => {
+    setUp({ status: 'playing' }, 61 / 80);
+    expect(screen.getByText('76%（61 BPM）')).toBeTruthy();
   });
 
   it('[ 與 ] 每次調 5%，不超出範圍', () => {

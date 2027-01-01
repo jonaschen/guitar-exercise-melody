@@ -6,6 +6,7 @@ import type { Exercise } from '../domain/exercise';
 import type { FeelGuide } from '../application/feelGuide';
 import type { Mixer } from '../application/mixer';
 import type { NotationView } from '../application/notation';
+import type { SpeedControl as Speed } from '../application/speedControl';
 import type { PhraseBook } from '../application/phraseBook';
 import type { Transport } from '../application/ports';
 import { effectiveTempo } from '../application/practice';
@@ -20,6 +21,7 @@ import { PhrasePanel } from './PhrasePanel';
 import { PlaybackBar } from './PlaybackBar';
 import { ScorePanel } from './ScorePanel';
 import { SettingsPanel } from './SettingsPanel';
+import { SpeedTrainer } from './SpeedTrainer';
 import { SwingControl } from './SwingControl';
 import { ThirdPartyNotices } from './ThirdPartyNotices';
 
@@ -32,9 +34,10 @@ interface AppProps {
   counting: CountGuide;
   notation: NotationView;
   phrases: PhraseBook;
+  speed: Speed;
 }
 
-export function App({ scoreSurface, studio, transport, mixer, feel, counting, notation, phrases }: AppProps) {
+export function App({ scoreSurface, studio, transport, mixer, feel, counting, notation, phrases, speed }: AppProps) {
   const { exercise, problem } = useSyncExternalStore(
     (listener) => studio.onStateChange(listener),
     () => studio.getState(),
@@ -45,7 +48,12 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
   );
   /** 面板上目前選的設定，只在演奏段落時讀取 */
   const settings = useRef<ExerciseSettings>(DEFAULT_SETTINGS);
-  const [speed, setSpeed] = useState(1);
+  const speedState = useSyncExternalStore(
+    (listener) => speed.onStateChange(listener),
+    () => speed.getState(),
+  );
+  /** 正在循環的曲子；換曲時播放器會清除循環，所以記住是哪一首 */
+  const [looped, setLooped] = useState<Exercise | null>(null);
   const { tempo } = exercise?.request ?? DEFAULT_SETTINGS;
   return (
     <>
@@ -71,21 +79,31 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
             <PlaybackBar
               transport={transport}
               tempo={tempo}
-              onSpeedChange={(ratio) => {
-                transport.setSpeed(ratio);
-                counting.setSpeed(ratio);
-                feel.setSpeed(ratio);
-                setSpeed(ratio);
-              }}
+              speed={speedState.speed}
+              onSpeedChange={(ratio) => speed.setSpeed(ratio)}
             />
             <div className="practice-row">
-              {exercise && <LoopControl exercise={exercise} onChange={(range) => transport.setLoop(range)} />}
+              {exercise && (
+                <LoopControl
+                  exercise={exercise}
+                  onChange={(range) => {
+                    transport.setLoop(range);
+                    setLooped(range && exercise);
+                  }}
+                />
+              )}
+              <SpeedTrainer
+                tempo={tempo}
+                state={speedState}
+                isLooping={exercise !== null && looped === exercise}
+                onTrain={(training) => speed.train(training)}
+              />
               <CountInControl onChange={(enabled) => transport.setCountIn(enabled)} />
               <MetronomeControl onChange={(settings) => feel.setMetronome(settings)} />
               {exercise?.feel === 'swing' && (
                 <SwingControl
                   initial={feel.swing}
-                  tempo={effectiveTempo(tempo, speed)}
+                  tempo={effectiveTempo(tempo, speedState.steadySpeed)}
                   onChange={(swing) => feel.setSwing(swing)}
                 />
               )}
