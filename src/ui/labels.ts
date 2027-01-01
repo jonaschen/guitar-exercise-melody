@@ -3,7 +3,7 @@ import type { Part } from '../application/mixer';
 import type { CountStyle } from '../application/countGuide';
 import type { MetronomeMode } from '../application/practice';
 import { optionsFor, type ExerciseSettings } from '../application/exerciseStudio';
-import type { ChordColor, ChordVoicing, ExerciseRequest, GenreId, LevelId, MelodyGoal, PositionId } from '../domain/exercise';
+import type { ChordColor, ChordVoicing, ExerciseRequest, GenreId, LevelId, Likeness, MelodyGoal, PositionId } from '../domain/exercise';
 
 /** 旋律的譜面，由上到下。 */
 export const NOTATION_LABELS: Record<Notation, string> = { standard: '五線譜', numbered: '簡譜', tab: '六線譜' };
@@ -22,6 +22,7 @@ export const MELODY_GOAL_LABELS: Record<MelodyGoal, string> = {
   alternatePicking: '交替撥弦',
   legato: '圓滑音',
 };
+export const LIKENESS_LABELS: Record<Likeness, string> = { rhythm: '只參考節奏', contour: '節奏加旋律走向' };
 export const PART_LABELS: Record<Part, string> = {
   melody: '旋律',
   chords: '和弦',
@@ -71,7 +72,7 @@ export const describePhrase = (name: string, { genre, key, tempo, barCount }: Ex
  * 找回曲子要用相同的設定，所以按法、色彩、把位與旋律目標和預設不同時也要寫出來。
  */
 export function describeExercise(request: ExerciseRequest): string {
-  const { genre, level, chordVoicing, chordColor, position, melodyGoal, key, tempo, barCount, seed } = request;
+  const { genre, level, chordVoicing, chordColor, position, melodyGoal, key, tempo, barCount, seed, reference } = request;
   const { chordVoicings, chordColors, positions, melodyGoals } = optionsFor(genre, level);
   return [
     GENRE_LABELS[genre],
@@ -83,6 +84,7 @@ export function describeExercise(request: ExerciseRequest): string {
     keyLabel(genre, key),
     tempoLabel(tempo),
     barCountLabel(barCount),
+    ...(reference ? [`參考「${reference.name}」（${LIKENESS_LABELS[reference.likeness]}）`] : []),
     `編號 ${seed}`,
   ].join('・');
 }

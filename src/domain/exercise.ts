@@ -1,4 +1,5 @@
 import type { FretPosition, FretRange, MidiPitch, Voicing } from './fretboard';
+import type { PhraseNote } from './phrase';
 import type { NoteValue, Tick } from './time';
 
 export type GenreId = 'pop' | 'blues' | 'jazz';
@@ -17,6 +18,16 @@ export const POSITION_FRETS: Record<PositionId, FretRange> = {
   fret7: { min: 7, max: 10 },
 };
 
+/** 只參考節奏，或連旋律的高低起伏也參考。 */
+export type Likeness = 'rhythm' | 'contour';
+
+/** 產生新曲時參考的段落。內容整份放進設定，之後修改段落也不影響這首曲子。 */
+export interface PhraseReference {
+  name: string;
+  notes: readonly PhraseNote[];
+  likeness: Likeness;
+}
+
 /** 決定曲子內容的設定；改了就要重新產生。 */
 export interface ExerciseRequest {
   genre: GenreId;
@@ -29,6 +40,7 @@ export interface ExerciseRequest {
   chordColor: ChordColor;
   position: PositionId;
   melodyGoal: MelodyGoal;
+  reference?: PhraseReference;
   seed: number;
 }
 

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../application/exerciseStudio';
+import type { Phrase } from '../domain/phrase';
 import { SettingsPanel } from './SettingsPanel';
 
 afterEach(cleanup);
@@ -211,6 +212,49 @@ describe('SettingsPanel', () => {
       const { onGenerate } = setUp();
       fireEvent.keyDown(seedField(), { key: 'n' });
       expect(onGenerate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('參考段落', () => {
+    const phrase = (id: number, name: string, bars = 1): Phrase => ({
+      id,
+      name,
+      notes: Array.from({ length: bars }, () => ({ value: { base: 1, dotted: false, triplet: false }, pitch: { degree: 1, alter: 0, octave: 0 } })),
+    });
+    const choosePhrase = (name: string) => {
+      const select = screen.getByRole<HTMLSelectElement>('combobox', { name: '參考我的段落' });
+      const option = within(select).getByRole<HTMLOptionElement>('option', { name });
+      fireEvent.change(select, { target: { value: option.value } });
+    };
+
+    it('沒有保存的段落時不顯示；有的話，預設不參考', () => {
+      setUp();
+      expect(screen.queryByRole('combobox', { name: '參考我的段落' })).toBeNull();
+      cleanup();
+      const onGenerate = vi.fn();
+      render(<SettingsPanel initial={DEFAULT_SETTINGS} phrases={[phrase(1, '副歌')]} onGenerate={onGenerate} />);
+      expect(screen.queryByRole('group', { name: '旋律' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: '產生練習曲' }));
+      expect(onGenerate).toHaveBeenLastCalledWith(DEFAULT_SETTINGS);
+    });
+
+    it('選了段落與程度後，一起送出；刪除那個段落後就不再參考', () => {
+      const onGenerate = vi.fn();
+      const phrases = [phrase(1, '主歌'), phrase(2, '副歌', 8)];
+      const { rerender } = render(<SettingsPanel initial={DEFAULT_SETTINGS} phrases={phrases} onGenerate={onGenerate} />);
+      const submit = () => fireEvent.click(screen.getByRole('button', { name: '產生練習曲' }));
+      choosePhrase('副歌');
+      expect(screen.getByText(/只用到段落的前 4 小節/)).toBeTruthy();
+      submit();
+      expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, reference: { name: '副歌', notes: phrases[1]!.notes, likeness: 'rhythm' } });
+      fireEvent.click(screen.getByRole('radio', { name: '節奏加旋律走向' }));
+      choosePhrase('主歌');
+      expect(screen.queryByText(/只用到/)).toBeNull();
+      submit();
+      expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, reference: { name: '主歌', notes: phrases[0]!.notes, likeness: 'contour' } });
+      rerender(<SettingsPanel initial={DEFAULT_SETTINGS} phrases={[phrases[1]!]} onGenerate={onGenerate} />);
+      submit();
+      expect(onGenerate).toHaveBeenLastCalledWith(DEFAULT_SETTINGS);
     });
   });
 });

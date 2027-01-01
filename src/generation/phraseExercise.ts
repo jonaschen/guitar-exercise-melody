@@ -1,20 +1,16 @@
-import { POSITION_FRETS, type Exercise, type ExerciseRequest, type Feel, type MelodyEvent, type PositionId } from '../domain/exercise';
+import { POSITION_FRETS, type Exercise, type ExerciseRequest, type MelodyEvent, type PositionId } from '../domain/exercise';
 import { findViolations } from '../domain/exerciseRules';
 import type { MidiPitch } from '../domain/fretboard';
-import { chordTones, pitchClassOf } from '../domain/harmony';
+import { chordTones } from '../domain/harmony';
 import { barsOf, isComplete, semitonesOf, type Phrase, type PhraseNote } from '../domain/phrase';
-import { durationOf, inSequence, TICKS_PER_QUARTER, type NoteValue } from '../domain/time';
+import { durationOf, inSequence, TICKS_PER_QUARTER } from '../domain/time';
 import { harmonyFor } from './chordGoals';
 import { solveFingering } from './fingeringSolver';
 import { accompany, GENERATOR_VERSION, toMelody, type GenerationResult } from './generateExercise';
-import type { RhythmPattern } from './genreProfile';
 import { GENRES } from './genres';
 import { playableChords } from './harmonyGenerator';
 import type { ChordShape } from './openChords';
-
-/** 簡譜的「1」不加點時是 C3 到 B3 之間的主音（實音），和譜上顯示的相同。 */
-const LOWEST_TONIC = 48;
-export const tonicOf = (key: string): MidiPitch => LOWEST_TONIC + pitchClassOf(key);
+import { feelFor, rhythmOf, tonicOf } from './phraseReference';
 
 /** 選定的把位彈不到時依序改試的八度與把位。 */
 const OCTAVES = [0, -12, 12];
@@ -54,19 +50,12 @@ export function phraseExercise(phrase: Phrase, settings: Omit<ExerciseRequest, '
   return { ok: false, reason: '段落的音域太寬，沒有一個把位能全部彈到。請縮小最高與最低音的距離，或換一個調' };
 }
 
-export const rhythmOf = (bar: readonly PhraseNote[]): RhythmPattern =>
-  bar.map(({ value, pitch }) => ({ value, rest: pitch === null }));
-
 /** 鋼琴黑鍵上的音才有升、降兩種寫法；其餘的音，例如 G 調的降 7（F），由調號決定。 */
 const BLACK_KEYS = [1, 3, 6, 8, 10];
 const spelled = (event: MelodyEvent, { pitch }: PhraseNote): MelodyEvent =>
   event.kind === 'note' && pitch && pitch.alter !== 0 && BLACK_KEYS.includes(event.pitch % 12)
     ? { ...event, spelling: pitch.alter > 0 ? 'sharp' : 'flat' }
     : event;
-
-/** 搖擺只移動八分音符的反拍，會和十六分音符撞在一起，所以有十六分音符時改用直拍。 */
-export const feelFor = (feel: Feel, values: readonly NoteValue[]): Feel =>
-  values.some(({ base }) => base === 16) ? 'straight' : feel;
 
 /** 每小節選涵蓋最多旋律音的和弦，第 1 拍的音加倍計算。整小節休止時沿用前一個和弦。 */
 function harmonize(

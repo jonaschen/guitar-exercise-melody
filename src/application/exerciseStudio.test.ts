@@ -66,6 +66,15 @@ describe('ExerciseStudio', () => {
     expect(studio.getState()).toEqual({ exercise: shown[1], problem: expect.stringContaining('音域太寬') as string });
   });
 
+  it('參考段落產生新曲：節奏照段落，段落之後改變也不影響這首', () => {
+    const { studio, shown } = setUp();
+    const value = { base: 2, dotted: false, triplet: false } as const;
+    const notes = [1, 3].map((degree) => ({ value, pitch: { degree: degree as 1, alter: 0, octave: 0 } as const }));
+    studio.generate({ ...DEFAULT_SETTINGS, reference: { name: '副歌', notes, likeness: 'rhythm' } });
+    expect(shown[1]!.request.reference?.name).toBe('副歌');
+    expect(shown[1]!.bars.map(({ melody }) => melody.map((event) => event.value.base))).toEqual(Array(4).fill([2, 2]));
+  });
+
   it('狀態改變時通知，取消後不再通知；沒改變時回傳同一個物件', () => {
     const { studio } = setUp();
     const listener = vi.fn();

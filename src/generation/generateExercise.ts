@@ -8,6 +8,7 @@ import {
 import { findViolations } from '../domain/exerciseRules';
 import type { FretPosition, MidiPitch } from '../domain/fretboard';
 import { chordSymbol } from '../domain/harmony';
+import { isComplete } from '../domain/phrase';
 import { inSequence } from '../domain/time';
 import { harmonyFor } from './chordGoals';
 import { solveFingering } from './fingeringSolver';
@@ -19,6 +20,7 @@ import { generateMelody } from './melodyGenerator';
 import { MELODY_GOALS } from './melodyGoals';
 import type { ChordShape } from './openChords';
 import { PHRASE_FORMS } from './phraseForm';
+import { arrange, feelFor } from './phraseReference';
 import { seededRandom, type Random } from '../domain/random';
 import { generateRhythm } from './rhythmGenerator';
 
@@ -40,10 +42,15 @@ export function generateExercise(request: ExerciseRequest): GenerationResult {
 
   const random = seededRandom(request.seed);
   const { isPractised } = MELODY_GOALS[request.melodyGoal];
+  /** 參考的段落可能沒有短音，練不到旋律目標；這時照段落的節奏，不強求目標 */
+  let fallback: Exercise | null = null;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const exercise = compose(request, genre, limits, random);
-    if (exercise && isPractised(exercise.bars) && findViolations(exercise).length === 0) return { ok: true, exercise };
+    if (!exercise || findViolations(exercise).length > 0) continue;
+    if (isPractised(exercise.bars)) return { ok: true, exercise };
+    if (request.reference) fallback ??= exercise;
   }
+  if (fallback) return { ok: true, exercise: fallback };
   const { min, max } = POSITION_FRETS[request.position];
   return failure(`在第 ${min}–${max} 格內試了 ${MAX_ATTEMPTS} 次仍找不到合適的旋律，請換一首或改用其他把位`);
 }
@@ -61,6 +68,7 @@ function findConflict(request: ExerciseRequest, genre: GenreProfile, limits: Lev
     return `這個程度的速度範圍是 ${limits.tempo.min}–${limits.tempo.max} BPM`;
   }
   if (!genre.barCounts.includes(barCount)) return `這個曲風的小節數可以是 ${genre.barCounts.join('、')}`;
+  if (request.reference && !isComplete(request.reference.notes)) return '參考的段落每一小節都要填滿';
   return hasPlayableProgression(request, genre) ? null : `${key} 調沒有可用的和弦進行`;
 }
 
@@ -78,16 +86,17 @@ function compose(
   { maxLeap }: LevelLimits,
   random: Random,
 ): Exercise | null {
-  const { key, barCount } = request;
+  const { key, barCount, reference } = request;
   const frets = POSITION_FRETS[request.position];
-  const form = PHRASE_FORMS[barCount]!;
+  const arranged = reference && arrange(reference, key, PHRASE_FORMS[barCount]!);
+  const form = arranged?.form ?? PHRASE_FORMS[barCount]!;
   const harmony = generateHarmony({ key, form, ...harmonyFor(genre, request) }, random);
   const { rhythmsFrom, moveWeight, articulate } = MELODY_GOALS[request.melodyGoal];
-  const rhythm = generateRhythm(form, rhythmsFrom(genre.rhythms[request.level]), random);
+  const rhythm = arranged?.rhythm ?? generateRhythm(form, rhythmsFrom(genre.rhythms[request.level]), random);
   const chords = harmony.map(({ chord }) => chord);
   const { scale, passingTones, chordToneBeats } = genre;
   const melody = generateMelody(
-    { key, scale, passingTones, chordToneBeats, chords, rhythm, form, frets, maxLeap, moveWeight },
+    { key, scale, passingTones, chordToneBeats, chords, rhythm, form, frets, maxLeap, moveWeight, contour: arranged?.contour },
     random,
   );
   if (!melody) return null;
@@ -109,7 +118,7 @@ function compose(
   return {
     request,
     generatorVersion: GENERATOR_VERSION,
-    feel: genre.feel,
+    feel: feelFor(genre.feel, reference?.notes.map(({ value }) => value) ?? []),
     bars: harmony.map((shape, bar) => ({
       melody: play(toMelody(rhythm[bar]!, melody[bar]!, upcoming)),
       ...accompany(shape, genre),

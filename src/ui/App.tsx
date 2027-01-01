@@ -39,6 +39,10 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
     (listener) => studio.onStateChange(listener),
     () => studio.getState(),
   );
+  const { phrases: saved } = useSyncExternalStore(
+    (listener) => phrases.onStateChange(listener),
+    () => phrases.getState(),
+  );
   /** 面板上目前選的設定，只在演奏段落時讀取 */
   const settings = useRef<ExerciseSettings>(DEFAULT_SETTINGS);
   const [speed, setSpeed] = useState(1);
@@ -50,6 +54,7 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
         <div className="workspace">
           <SettingsPanel
             initial={DEFAULT_SETTINGS}
+            phrases={saved}
             onGenerate={(chosen, seed) => studio.generate(chosen, seed)}
             onChange={(chosen) => {
               settings.current = chosen;

@@ -13,6 +13,9 @@ export type ExerciseSettings = Pick<
   'genre' | 'level' | 'chordVoicing' | 'chordColor' | 'position' | 'melodyGoal' | 'key' | 'tempo' | 'barCount'
 >;
 
+/** 產生練習曲時送出的內容：設定，以及可有可無的參考段落。 */
+export type GenerateSettings = ExerciseSettings & Pick<ExerciseRequest, 'reference'>;
+
 export const DEFAULT_SETTINGS: ExerciseSettings = {
   genre: 'pop',
   level: 'beginner',
@@ -85,7 +88,7 @@ export class ExerciseStudio {
   }
 
   /** 沒指定編號時換一首新的；指定時，相同的設定與編號得到同一首。 */
-  generate(settings: ExerciseSettings, seed = this.#newSeed()): void {
+  generate(settings: GenerateSettings, seed = this.#newSeed()): void {
     this.#generate(settings, seed);
   }
 
@@ -104,7 +107,7 @@ export class ExerciseStudio {
     return () => this.#listeners.delete(listener);
   }
 
-  #generate(settings: ExerciseSettings, seed: number): void {
+  #generate(settings: GenerateSettings, seed: number): void {
     this.#show(generateExercise({ ...settings, seed }));
   }
 
