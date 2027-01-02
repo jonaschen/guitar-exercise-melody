@@ -8,10 +8,11 @@ import type { Mixer } from '../application/mixer';
 import type { NotationView } from '../application/notation';
 import type { SpeedControl as Speed } from '../application/speedControl';
 import type { PhraseBook } from '../application/phraseBook';
-import type { Transport } from '../application/ports';
+import type { PlaybackPosition, Transport } from '../application/ports';
 import { effectiveTempo } from '../application/practice';
 import { CountInControl } from './CountInControl';
 import { CountStyleControl } from './CountStyleControl';
+import { Fretboard } from './Fretboard';
 import { describeExercise, describePhrase } from './labels';
 import { LoopControl } from './LoopControl';
 import { MetronomeControl } from './MetronomeControl';
@@ -33,11 +34,12 @@ interface AppProps {
   feel: FeelGuide;
   counting: CountGuide;
   notation: NotationView;
+  position: PlaybackPosition;
   phrases: PhraseBook;
   speed: Speed;
 }
 
-export function App({ scoreSurface, studio, transport, mixer, feel, counting, notation, phrases, speed }: AppProps) {
+export function App({ scoreSurface, studio, transport, mixer, feel, counting, notation, position, phrases, speed }: AppProps) {
   const { exercise, problem } = useSyncExternalStore(
     (listener) => studio.onStateChange(listener),
     () => studio.getState(),
@@ -52,6 +54,7 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
     (listener) => speed.onStateChange(listener),
     () => speed.getState(),
   );
+  const [hasFretboard, setHasFretboard] = useState(false);
   /** 正在循環的曲子；換曲時播放器會清除循環，所以記住是哪一首 */
   const [looped, setLooped] = useState<Exercise | null>(null);
   const { tempo } = exercise?.request ?? DEFAULT_SETTINGS;
@@ -73,6 +76,10 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
               {exercise && <h2>{titleOf(exercise)}</h2>}
               <CountStyleControl onChange={(style) => counting.setStyle(style)} />
               <NotationControl onChange={(shown) => notation.setNotations(shown)} />
+              <label className="toggle">
+                <input type="checkbox" checked={hasFretboard} onChange={(event) => setHasFretboard(event.target.checked)} />
+                指板
+              </label>
             </div>
             <PhrasePanel book={phrases} onShow={(phrase) => studio.showPhrase(phrase, settings.current)} />
             {problem && <p role="alert">無法產生練習曲：{problem}</p>}
@@ -110,6 +117,7 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
             </div>
             <MixerPanel mixer={mixer} />
             <ScorePanel surface={scoreSurface} />
+            {hasFretboard && exercise && <Fretboard exercise={exercise} position={position} />}
           </div>
         </div>
       </main>

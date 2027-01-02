@@ -5,6 +5,7 @@ import { DEFAULT_NOTATIONS, type Notation, type NotationView } from '../../appli
 import {
   COUNT_IN_AT_START,
   type BarRange,
+  type PlaybackPosition,
   type RoundCounter,
   type ScoreView,
   type Transport,
@@ -25,7 +26,7 @@ import { LineScroller } from './LineScroller';
 import { applyNotations } from './melodyNotations';
 import { countableStart, replaceClicks, silenceBars } from './metronomeEvents';
 import { PART_GAIN } from './partGain';
-import { beatStarts, inFirstRound, isSamePlan, roundAt, samePlace, TimedAlphaTabApi } from './playbackTiming';
+import { beatStarts, inFirstRound, isSamePlan, roundAt, samePlace, startAt, TimedAlphaTabApi } from './playbackTiming';
 import { PracticeCursor } from './PracticeCursor';
 import { toAlphaTex, TRACK } from './toAlphaTex';
 
@@ -39,7 +40,7 @@ interface Resume {
   pending: number;
 }
 
-export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer, PracticeFeel, RoundCounter {
+export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer, PracticeFeel, PlaybackPosition, RoundCounter {
   readonly #api: TimedAlphaTabApi;
   readonly #scroller: LineScroller;
   readonly #cursor = new PracticeCursor();
@@ -48,6 +49,9 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
   #loop: BarRange | null = null;
   /** 播放資料展開好幾輪時，現在是第幾輪，由 0 起算 */
   #round = 0;
+  readonly #positionListeners = new Set<() => void>();
+  #starts: readonly Tick[] = [];
+  #position: Tick = 0;
   #mix = DEFAULT_MIX;
   #hasCountIn = COUNT_IN_AT_START;
   #labels: readonly CountLabel[] = [];
@@ -82,6 +86,7 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
     this.#api.scoreLoaded.on((score) => {
       applyCountLabels(score, this.#labels);
       applyNotations(score, this.#notations);
+      this.#starts = beatStarts(score);
       // 換上新樂譜時，AlphaTab 會把各軌的靜音與音量重設
       (Object.keys(this.#mix) as Part[]).forEach((part) => this.#applyMix(part));
     });
@@ -103,6 +108,7 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
       const round = roundAt(currentTick, this.#api.repeat);
       if (!isSeek && round > this.#round) this.#finishRound();
       this.#round = round;
+      this.#follow(currentTick);
       if (isSeek || !this.#isCountingIn) return;
       this.#isCountingIn = false;
       this.#cursor.finishCounting();
@@ -125,6 +131,8 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
 
   show(exercise: Exercise, labels: readonly CountLabel[]): void {
     this.#resume = null;
+    this.#starts = [];
+    this.#moveTo(0);
     this.#exercise = exercise;
     this.#labels = labels;
     const { toPlaybackTick, repeat } = this.#plan();
@@ -252,6 +260,26 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
   onRound(listener: () => void): Unsubscribe {
     this.#roundListeners.add(listener);
     return () => this.#roundListeners.delete(listener);
+  }
+
+  getPosition(): Tick {
+    return this.#position;
+  }
+
+  onPositionChange(listener: () => void): Unsubscribe {
+    this.#positionListeners.add(listener);
+    return () => this.#positionListeners.delete(listener);
+  }
+
+  #follow(tick: Tick): void {
+    if (this.#resume) return; // 重新載入時會短暫回到曲首，之後就恢復
+    this.#moveTo(startAt(inFirstRound(tick, this.#api.repeat), this.#starts, this.#api.timing));
+  }
+
+  #moveTo(position: Tick): void {
+    if (position === this.#position) return;
+    this.#position = position;
+    this.#positionListeners.forEach((listener) => listener());
   }
 
   #finishRound(): void {

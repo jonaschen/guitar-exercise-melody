@@ -412,3 +412,89 @@ button.small {
 .reference .choice-group label {
   font-weight: normal;
 }
+
+/* 固定在畫面下方，看後面幾行時仍看得到 */
+.fretboard {
+  position: sticky;
+  bottom: 0;
+  z-index: 2000; /* 和播放列相同，蓋過 AlphaTab 的游標 */
+  margin: 0;
+  padding: 8px 0;
+  background: #fff;
+  border-top: 1px solid #d0d7de;
+}
+
+.fretboard svg {
+  display: block;
+  width: 100%;
+  max-width: 800px;
+}
+
+/* 自動捲動時也要避開指板 */
+main:has(.fretboard) .score-line {
+  scroll-margin-bottom: 200px;
+}
+
+.fretboard .fret {
+  stroke: #b6bec8;
+}
+
+.fretboard .nut {
+  stroke: #1f2328;
+  stroke-width: 5;
+}
+
+.fretboard .string {
+  stroke: #6e7781;
+}
+
+.fretboard text {
+  font-size: 14px;
+  text-anchor: middle;
+  fill: #57606a;
+}
+
+.fretboard circle.tone {
+  fill: #cfe3ff;
+  stroke: #7fa9e0;
+}
+
+.fretboard circle.root {
+  stroke: #1f5fbf;
+  stroke-width: 3;
+}
+
+.fretboard circle.playing {
+  fill: #c2410c;
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.fretboard figcaption {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+.fretboard .key::before {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  content: '';
+  background: #cfe3ff;
+  border: 1px solid #7fa9e0;
+  border-radius: 50%;
+}
+
+.fretboard .key.root::before {
+  border: 3px solid #1f5fbf;
+}
+
+.fretboard .key.playing::before {
+  background: #c2410c;
+  border-color: #c2410c;
+}

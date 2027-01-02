@@ -36,6 +36,7 @@ createRoot(document.getElementById('root')!).render(
       feel={feel}
       counting={counting}
       notation={player}
+      position={player}
       phrases={phrases}
       speed={speed}
     />
