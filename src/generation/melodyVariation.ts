@@ -9,7 +9,7 @@ import { harmonyFor } from './chordGoals';
 import type { GenreProfile } from './genreProfile';
 import { articulated, GENERATOR_VERSION, toMelody } from './melodyEvents';
 import { MELODY_GOALS } from './melodyGoals';
-import { placements, type Placement } from './neck';
+import { foldedPlacement, placements, type Placement } from './neck';
 import type { ChordShape } from './openChords';
 import { harmonize, spelled } from './phraseExercise';
 import { feelFor, rhythmOf, tonicOf } from './phraseReference';
@@ -43,15 +43,25 @@ export function composeVariation(
   const simple = repeated(bars, chords, barCount);
   const { bridge } = harmonyFor(genre, request);
   const plans = barCount === WITH_BRIDGE && SECTION % bars.length === 0 && bridge ? [insertBridge(simple, bridge), simple] : [simple];
-  for (const plan of plans) {
-    const song = plan.map(({ notes, source }, bar) => {
-      const isVaried = bar >= bars.length || (needsMore && isSimple[source]!);
+  const songOf = (plan: readonly VariedBar[], isEmbellished: boolean) =>
+    plan.map(({ notes, source }, bar) => {
+      const isVaried = isEmbellished && (bar >= bars.length || (needsMore && isSimple[source]!));
       const next = plan[bar + 1]?.notes[0]?.pitch ?? null;
       return isVaried && bar < barCount - 1 ? embellish(notes, next, random) : notes;
     });
+  const finish = (plan: readonly VariedBar[], song: PhraseNote[][], place: Placement) =>
+    perform(request, genre, random, song, place, shapesFor(plan.map(({ chord }) => chord), request));
+  // B 段或加花讓音域變寬而彈不到時，依序改成不換段、不加花
+  for (const plan of plans) {
+    const song = songOf(plan, true);
     const [place] = placements(toLine(song), request.position);
-    if (!place) continue; // B 段讓音域變寬而彈不到時，改成不換段
-    return perform(request, genre, random, song, place, shapesFor(plan.map(({ chord }) => chord), request));
+    if (place) return finish(plan, song, place);
+  }
+  // 段落本身的音域太寬：每小節各自移動八度
+  for (const isEmbellished of [true, false]) {
+    const song = songOf(simple, isEmbellished);
+    const place = foldedPlacement(toLine(song), request.position);
+    if (place) return finish(simple, song, place);
   }
   return null;
 }

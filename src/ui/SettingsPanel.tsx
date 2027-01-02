@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import {
   optionsFor, settingsChanged, withinOptions, type ExerciseSettings, type GenerateSettings,
 } from '../application/exerciseStudio';
-import { settingsForBase } from '../application/baseSettings';
+import { suggestedBy } from '../application/baseSettings';
 import type { Likeness } from '../domain/exercise';
 import type { Phrase } from '../domain/phrase';
 import { AdjustedNotice } from './AdjustedNotice';
@@ -56,13 +56,13 @@ export function SettingsPanel({ initial, phrases = [], onGenerate, onChange }: S
     const reference = phrase && { name: phrase.name, notes: phrase.notes, likeness, ...(chords && { chords }) };
     onGenerate({ ...settings, ...(reference && { reference }) }, ...(seed === undefined ? [] : [seed]));
   };
-  /** 選了基底就換成它建議的曲風、調、速度與長度，之後仍可自己改 */
+  /** 選了基底就換成它建議的曲風、調、速度與長度，之後仍可自己改；目前的程度不能用的會換掉並提示 */
   const choose = (id: number | null) => {
     setReferenceId(id);
     const backing = phrases.find((each) => each.id === id)?.backing;
     if (!backing) return;
     setLikeness('melody');
-    change(settingsForBase({ backing }, { level: settings.level, position: settings.position, melodyGoal: settings.melodyGoal }));
+    change(suggestedBy({ backing }, { level: settings.level, position: settings.position, melodyGoal: settings.melodyGoal }));
   };
   const generateNew = () => generate();
   useHotkeys({ n: generateNew, N: generateNew });

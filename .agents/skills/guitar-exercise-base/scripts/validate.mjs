@@ -168,7 +168,7 @@ function barsOf(notes) {
 }
 function obstacleTo(notes, value) {
 	const length = lengthOf$1(notes);
-	if (length >= 61440) return "phraseFull";
+	if (length >= 122880) return "phraseFull";
 	const inBeat = length % 960;
 	if (value.triplet && inBeat % TRIPLET !== 0) return "tripletOffBeat";
 	if (!value.triplet && inBeat % FINEST !== 0) return "finishTriplet";
@@ -1079,6 +1079,125 @@ var GENRES = {
 	blues,
 	jazz
 };
+// src/application/baseText.ts
+/** 比這長的內容不會是基底，不花時間找。一首約 3000 字，放得下六十首。 */
+var MAX_LENGTH = 2e5;
+/** 說明文字裡讀不成 JSON 的括號，最多容忍幾個。 */
+var MAX_FAILURES = 50;
+var OPENERS = "{[";
+var CLOSERS = "}]";
+var QUOTES = "\"“”„＂";
+/** 中文輸入法或聊天視窗換掉的標點。 */
+var PUNCTUATION = {
+	"｛": "{",
+	"｝": "}",
+	"［": "[",
+	"］": "]",
+	"：": ":",
+	"，": ",",
+	"\xA0": " "
+};
+/** 文字檔不一定是 UTF-8：Windows 的指令列會存成 UTF-16，舊的工具會存成 Big5。 */
+function decodeText(bytes) {
+	const [first, second] = bytes;
+	const encoding = first === 255 && second === 254 ? "utf-16le" : first === 254 && second === 255 ? "utf-16be" : second === 0 ? "utf-16le" : first === 0 ? "utf-16be" : "utf-8";
+	try {
+		return new TextDecoder(encoding, { fatal: true }).decode(bytes);
+	} catch {
+		return new TextDecoder("big5").decode(bytes);
+	}
+}
+/**
+* 由任何文字中找出基底。AI 的回答常夾著說明、程式碼標記，或分成好幾段，
+* 所以逐一找出成對的括號，不要求整份都是 JSON。
+*/
+function findItems(text) {
+	const items = [];
+	/** 沒有讀成基底的部分；裡面還有 "bars": [ 就是漏掉了一首 */
+	let rest = "";
+	let from = 0;
+	let failures = text.length > MAX_LENGTH ? MAX_FAILURES : 0;
+	for (let index = 0; index < text.length && failures < MAX_FAILURES; index++) {
+		if (!OPENERS.includes(normal(text[index]))) continue;
+		const block = blockAt(text, index);
+		const found = block && parsed(block.json);
+		if (!found) {
+			failures++;
+			continue;
+		}
+		if (found.length > 0) {
+			items.push(...found);
+			rest += text.slice(from, index);
+			from = block.end + 1;
+		}
+		index = block.end;
+	}
+	rest += text.slice(from);
+	return {
+		items,
+		isBroken: /["“”„＂]bars["“”„＂]\s*[:：]\s*[[［]/.test(rest)
+	};
+}
+/** 不是 JSON 時是 null。 */
+function parsed(json) {
+	try {
+		return itemsIn(JSON.parse(json));
+	} catch {
+		return null;
+	}
+}
+var normal = (character) => PUNCTUATION[character] ?? character;
+/** 由左括號讀到成對的右括號，順便把標點換成標準的 JSON。沒有成對時是 null。 */
+function blockAt(text, start) {
+	const output = [];
+	let depth = 0;
+	let quote = null;
+	for (let index = start; index < text.length; index++) {
+		const raw = text[index];
+		if (quote) {
+			if (raw === "\\") output.push(raw, text[++index] ?? "");
+			else if (quote === "\"" ? raw === "\"" : QUOTES.includes(raw)) {
+				output.push("\"");
+				quote = null;
+			} else output.push(raw < " " ? " " : raw);
+			continue;
+		}
+		const character = normal(raw);
+		if (QUOTES.includes(character)) {
+			output.push("\"");
+			quote = character;
+		} else if (text.startsWith("//", index)) index = endOf(text, "\n", index) - 1;
+		else if (text.startsWith("/*", index)) index = endOf(text, "*/", index) + 1;
+		else if (/[\u200b-\u200d\u2060\ufeff]/.test(character)) continue;
+		else {
+			if (CLOSERS.includes(character)) dropTrailingComma(output);
+			output.push(character);
+			if (OPENERS.includes(character)) depth++;
+			if (CLOSERS.includes(character) && --depth === 0) return {
+				json: output.join(""),
+				end: index
+			};
+		}
+	}
+	return null;
+}
+var endOf = (text, mark, from) => {
+	const found = text.indexOf(mark, from);
+	return found === -1 ? text.length : found;
+};
+function dropTrailingComma(output) {
+	let last = output.length - 1;
+	while (last >= 0 && output[last].trim() === "") last--;
+	if (output[last] === ",") output.splice(last, 1);
+}
+/** 最外層可以是一首、一個陣列，或再包一層，例如 `{ "bases": [...] }`。 */
+function itemsIn(data, depth = 0) {
+	if (typeof data !== "object" || data === null || depth > 3) return [];
+	if (Array.isArray(data)) return data.flatMap((each) => itemsIn(each, depth + 1));
+	const fields = data;
+	if ("bars" in fields || "format" in fields) return [fields];
+	return Object.values(fields).flatMap((each) => itemsIn(each, depth + 1));
+}
 // src/application/baseFile.ts
 /** 檔案開頭用來辨認格式的欄位。 */
 var BASE_FORMAT = {
@@ -1097,76 +1216,78 @@ var TEMPO = {
 	max: 140
 };
 var MAX_NAME = 30;
+/** 一次最多列出幾個問題，太多時貼回給 AI 反而看不清楚。 */
+var MAX_PROBLEMS = 20;
 /**
-* 讀取由 AI 技能產生的基底，一個檔案可以有一首或多首。
-* 說明會原封不動貼回給 AI 修改，所以一次列出所有問題，並指出是哪一小節的哪個音。
+* 讀取由 AI 技能產生的基底，內容可以有一首或多首，也可以夾著說明文字。
+* 看得出原意的寫法直接接受；其餘的說明會原封不動貼回給 AI 修改，所以一次列出所有問題，並指出是哪一小節的哪個音。
 */
 function readBases(text) {
-	let data;
-	try {
-		data = JSON.parse(withoutFence(text));
-	} catch {
-		return {
-			ok: false,
-			problems: ["內容不是 JSON，請貼上完整的基底，由 { 開始到 } 結束"]
-		};
-	}
-	const items = Array.isArray(data) ? data : [data];
+	const { items, isBroken } = findItems(text);
+	if (isBroken) return {
+		ok: false,
+		problems: ["內容不完整，或不是正確的 JSON。請重新複製整份基底，由最前面的 { 到最後的 }；仍不行時，請 AI 重新輸出"]
+	};
 	if (items.length === 0) return {
 		ok: false,
-		problems: ["檔案裡沒有基底"]
+		problems: [`找不到基底。內容要是 JSON，有 "format": "${BASE_FORMAT.format}" 與 "bars"`]
 	};
 	const read = items.map((item, index) => readBase(item, items.length > 1 ? `第 ${index + 1} 首：` : ""));
 	const problems = read.flatMap((each) => each.problems);
-	return problems.length > 0 ? {
-		ok: false,
-		problems
-	} : {
+	if (problems.length === 0) return {
 		ok: true,
 		bases: read.map(({ base }) => base)
 	};
+	const more = problems.length - MAX_PROBLEMS;
+	return {
+		ok: false,
+		problems: more > 0 ? [...problems.slice(0, MAX_PROBLEMS), `還有 ${more} 個問題，先修正以上的`] : problems
+	};
 }
-/** 由聊天視窗複製時，常會連 Markdown 的程式碼標記一起選到。 */
-var withoutFence = (text) => (/```json\s*\n([\s\S]*?)```/.exec(text) ?? /```\s*\n([\s\S]*?)```/.exec(text))?.[1] ?? text;
 var isObject = (data) => typeof data === "object" && data !== null && !Array.isArray(data);
 function readBase(data, where) {
-	if (!isObject(data) || data["format"] !== BASE_FORMAT.format) return { problems: [`${where}不是基底，format 要寫 "${BASE_FORMAT.format}"`] };
-	if (data["version"] !== BASE_FORMAT.version) return { problems: [`${where}只認得 version ${BASE_FORMAT.version}`] };
+	if ((data["format"] ?? BASE_FORMAT.format) !== BASE_FORMAT.format) return { problems: [`${where}不是基底，format 要寫 "${BASE_FORMAT.format}"`] };
+	if (Number(data["version"] ?? BASE_FORMAT.version) !== BASE_FORMAT.version) return { problems: [`${where}只認得 version ${BASE_FORMAT.version}。如果技能比網站新，請先更新網站`] };
 	const problems = [];
 	const check = (isValid, problem) => {
 		if (!isValid) problems.push(where + problem);
 	};
-	const { name, genre, key, tempo, accompaniment, bars } = data;
-	check(typeof name === "string" && name.trim() !== "" && name.trim().length <= MAX_NAME, `name 要有 1–${MAX_NAME} 個字`);
-	const profile = GENRES[genre];
-	check(profile !== void 0, `genre 只能是 ${Object.keys(GENRES).join("、")}`);
-	check(KEYS.includes(key), `key 只能是 ${KEYS.join("、")}（都是大調）`);
-	check(Number.isInteger(tempo) && tempo >= TEMPO.min && tempo <= TEMPO.max, `tempo 要是 ${TEMPO.min}–${TEMPO.max} 的整數`);
-	const backings = Object.keys(profile?.accompaniments ?? {
+	const { bars } = data;
+	const name = typeof data["name"] === "string" ? data["name"].replace(/\s+/g, " ").trim() : "";
+	check(name !== "" && name.length <= MAX_NAME, `name 要有 1–${MAX_NAME} 個字`);
+	const genre = toGenre(data["genre"]);
+	check(genre !== void 0, `genre 只能是 ${Object.keys(GENRES).join("、")}`);
+	const { key, problem: keyProblem } = toKey(data["key"]);
+	if (keyProblem) check(false, keyProblem);
+	const tempo = toTempo(data["tempo"]);
+	check(tempo >= TEMPO.min && tempo <= TEMPO.max, `tempo 要是 ${TEMPO.min}–${TEMPO.max} 的整數`);
+	const backings = Object.keys(genre ? GENRES[genre].accompaniments : {
 		arpeggio: 0,
 		strum: 0
 	});
-	check(backings.includes(accompaniment), `accompaniment 在這個曲風只能是 ${backings.join("、")}`);
-	const isLengthValid = Array.isArray(bars) && bars.length >= 1 && bars.length <= 16;
-	check(isLengthValid, `bars 要有 1–16 小節`);
+	const accompaniment = toAccompaniment(data["accompaniment"], backings);
+	check(accompaniment !== void 0, `accompaniment 在這個曲風只能是 ${backings.join("、")}`);
+	const isLengthValid = Array.isArray(bars) && bars.length >= 1 && bars.length <= 32;
+	check(isLengthValid, `bars 要有 1–32 小節`);
 	const chords = [];
 	const notes = [];
 	(isLengthValid ? bars : []).forEach((bar, index) => {
 		const label = `${where}第 ${index + 1} 小節：`;
 		const { chord, melody } = isObject(bar) ? bar : {};
-		const readChord = KEYS.includes(key) ? toDegree(chord, key) : null;
+		const readChord = key ? toDegree(chord, key) : null;
 		if (typeof readChord === "string") problems.push(label + readChord);
 		else if (readChord) chords.push(readChord);
 		const line = readMelody(melody);
-		if (Array.isArray(line)) notes.push(...line);
-		else problems.push(label + line.problem);
+		if (!Array.isArray(line)) problems.push(label + line.problem);
+		else if (spanOf(line) > MAX_BAR_SPAN) problems.push(`${label}最高與最低音差了 ${spanOf(line)} 個半音，一個把位彈不到，請縮到 ${MAX_BAR_SPAN} 以內`);
+		else notes.push(...line);
 	});
 	if (problems.length > 0) return { problems };
 	if (!isComplete(notes)) return { problems: [`${where}整首都是休止`] };
 	return {
 		problems,
 		base: {
-			name: name.trim(),
+			name,
 			notes,
 			backing: {
 				genre,
@@ -1178,29 +1299,90 @@ function readBase(data, where) {
 		}
 	};
 }
+/** 不分大小寫，也接受畫面上的中文名稱。 */
+var GENRE_NAMES = {
+	流行: "pop",
+	藍調: "blues",
+	爵士: "jazz"
+};
+var ACCOMPANIMENT_NAMES = {
+	分解和弦: "arpeggio",
+	刷奏: "strum"
+};
+var wordOf = (data) => typeof data === "string" ? data.normalize("NFKC").trim() : "";
+function toGenre(data) {
+	const word = wordOf(data).toLowerCase();
+	return (Object.hasOwn(GENRE_NAMES, word) ? GENRE_NAMES[word] : void 0) ?? Object.keys(GENRES).find((genre) => genre === word);
+}
+/** 沒寫時用曲風預設的；曲風只有一種伴奏時，寫什麼都只能是它。 */
+function toAccompaniment(data, backings) {
+	if (data === void 0 || data === null || backings.length === 1) return backings[0];
+	const word = wordOf(data).toLowerCase();
+	return backings.find((each) => each === (Object.hasOwn(ACCOMPANIMENT_NAMES, word) ? ACCOMPANIMENT_NAMES[word] : word));
+}
+/** 小調的旋律以哪個音為「1」不明確，不能猜，只提示該改成哪個大調。 */
+function toKey(data) {
+	const word = wordOf(data).replaceAll("♯", "#").replaceAll("♭", "b");
+	const [, letter, sign, mode] = /^([A-Ga-g])([#b]?)\s*(.*)$/.exec(word) ?? [];
+	const tonic = letter && letter.toUpperCase() + sign;
+	if (tonic && /^(m|min|minor|小調)$/.test(mode)) {
+		const relative = KEYS.find((each) => pitchClassOf(each) === (pitchClassOf(tonic) + 3) % 12);
+		return { problem: `key 只能是大調，不支援 ${tonic} 小調。${relative ? `請改成 ${relative}，和弦不變，簡譜的 1 改以 ${relative} 為準` : `可用的有 ${KEYS.join("、")}`}` };
+	}
+	if (tonic && KEYS.includes(tonic) && /^(major|maj|大調|調)?$/i.test(mode)) return { key: tonic };
+	return { problem: `key 只能是 ${KEYS.join("、")}（都是大調）` };
+}
+/** 讀不出來時是 NaN。 */
+var toTempo = (data) => typeof data === "number" ? Math.round(data) : Math.round(Number(/^(\d+(?:\.\d+)?)\s*(?:bpm)?$/i.exec(wordOf(data))?.[1]));
+/**
+* 開放把位是 29 個連續的半音。一小節在這個範圍內時，不論移到哪個調，
+* 都有一個八度彈得到（29 - 12 = 17）。
+*/
+var MAX_BAR_SPAN = 17;
+function spanOf(notes) {
+	const pitches = notes.flatMap(({ pitch }) => pitch ? [semitonesOf(pitch)] : []);
+	return pitches.length === 0 ? 0 : Math.max(...pitches) - Math.min(...pitches);
+}
 /** 和弦名稱換成第幾級，才能換到別的調。無法辨認時回傳說明。 */
 function toDegree(symbol, key) {
 	const scale = majorScale(key);
+	const written = typeof symbol === "string" ? symbol.trim() : "";
 	try {
-		const { root, quality } = parseChord(String(symbol));
-		const degree = scale.indexOf(root) + 1;
-		if (degree === 0) return `和弦 ${String(symbol)} 的根音不在 ${key} 大調內，只能用 ${scale.join("、")}`;
+		const { root, quality } = parseChord(standardChord(written));
+		const degree = scale.findIndex((name) => pitchClassOf(name) === pitchClassOf(root)) + 1;
+		if (degree === 0) return `和弦 ${written} 的根音不在 ${key} 大調內，只能用 ${scale.join("、")}`;
 		return {
 			degree,
 			quality
 		};
 	} catch {
-		return `不認得和弦 ${String(symbol)}，種類只有大三（G）、小三（Gm）、G7、Gm7、Gmaj7、Gadd9`;
+		return `不認得和弦「${written}」。每小節一個，種類只有大三（G）、小三（Gm）、G7、Gm7、Gmaj7、Gadd9`;
 	}
 }
-var TOKEN = /^(?:(0)|([#b]?)([1-7])([',]?)):(1|2|4|8|16)([.t]?)$/;
+/** 同一種和弦常見的其他寫法。 */
+var SUFFIXES = [
+	[/^(?:maj|M|major)$/, ""],
+	[/^(?:min|mi|-|minor)$/, "m"],
+	[/^(?:M|Maj|ma|[△Δ∆])7$|^[△Δ∆]$/, "maj7"],
+	[/^(?:min|mi|-)7$/, "m7"],
+	[/^dom7$/, "7"],
+	[/^\(?(?:add9|Add9|add2)\)?$/, "add9"]
+];
+function standardChord(symbol) {
+	const [, letter = "", sign = "", suffix = ""] = /^([A-Ga-g])([#b]?)(.*)$/.exec(symbol.normalize("NFKC").replaceAll("♯", "#").replaceAll("♭", "b")) ?? [];
+	return letter.toUpperCase() + sign + (SUFFIXES.find(([pattern]) => pattern.test(suffix))?.[1] ?? suffix);
+}
+var TOKEN = /^(?:([0rR])|([#b]?)([1-7])([#b]?)([',]?)):(1|2|4|8|16)([.tT]?)$/;
+/** 分成一個一個音。逗號是低八度，但在時值後面的一定是分隔；小節線沒有意義。 */
+var tokensOf = (text) => text.normalize("NFKC").replace(/[‘’′ʹʼ`´]/g, "'").replaceAll("♯", "#").replaceAll("♭", "b").replace(/[\u200b-\u200d\u2060\ufeff]/g, "").replace(/[|｜]/g, " ").replace(/\s*:\s*/g, ":").replace(/(:\d+)[·•]/g, "$1.").replace(/(:\d+[.tT]?)[,;、]/g, "$1 ").trim().split(/\s+/);
 /** 一小節的旋律，例如 `3:4 5:8 6:8 1':2`。 */
-function readMelody(text) {
+function readMelody(data) {
+	const text = Array.isArray(data) ? data.join(" ") : data;
 	if (typeof text !== "string" || text.trim() === "") return { problem: "melody 要寫一小節的旋律，例如 \"3:4 5:8 6:8 5:2\"" };
 	const notes = [];
-	for (const [index, token] of text.trim().split(/\s+/).entries()) {
+	for (const [index, token] of tokensOf(text).entries()) {
 		const note = toNote(token);
-		if (!note) return { problem: `第 ${index + 1} 個音「${token}」寫法不對` };
+		if (!note) return { problem: `第 ${index + 1} 個音「${token}」寫法不對，要像 5:8、b7:4.、1':2、6,:4、0:4` };
 		if (lengthOf$1(notes) === 3840) return { problem: `第 ${index + 1} 個音「${token}」已超出 4 拍` };
 		const obstacle = obstacleTo(notes, note.value);
 		if (obstacle === "barFull") return { problem: `加上第 ${index + 1} 個音「${token}」後超過 4 拍` };
@@ -1208,15 +1390,16 @@ function readMelody(text) {
 		notes.push(note);
 	}
 	const beats = lengthOf$1(notes) / 960;
-	return barsOf(notes).length === 1 && beats === 4 ? notes : { problem: `只有 ${Math.round(beats * 100) / 100} 拍，要剛好 4 拍` };
+	return beats === 4 ? notes : { problem: `只有 ${Math.round(beats * 100) / 100} 拍，要剛好 4 拍` };
 }
 function toNote(token) {
-	const [, rest, sign, degree, octave, base, extra] = TOKEN.exec(token.replaceAll("’", "'")) ?? [];
-	if (base === void 0) return null;
+	const [, rest, before, degree, after, octave, base, extra] = TOKEN.exec(token) ?? [];
+	if (base === void 0 || before && after) return null;
+	const sign = before || after;
 	const value = {
 		base: Number(base),
 		dotted: extra === ".",
-		triplet: extra === "t"
+		triplet: extra?.toLowerCase() === "t"
 	};
 	if (value.dotted && [1, 16].includes(value.base) || value.triplet && value.base !== 8) return null;
 	if (rest) return {
@@ -2431,6 +2614,14 @@ var OCTAVES = [
 	-12,
 	12
 ];
+/** 每小節各自移動時可以移多少 */
+var FOLDS = [
+	0,
+	-12,
+	12,
+	-24,
+	24
+];
 var POSITIONS = Object.keys(POSITION_FRETS);
 /** 依序找出彈得到整段旋律的把位與八度；移動的是整段，不會只移一個音。 */
 function placements(line, wanted) {
@@ -2443,6 +2634,32 @@ function placements(line, wanted) {
 			fingering
 		}] : [];
 	}));
+}
+/**
+* 整段放不進任何把位時的退路：每小節各自移動八度，小節內的音程不變。
+* 盡量和前一小節移動得一樣多，只在必要時改變。
+*/
+function foldedPlacement(line, wanted) {
+	for (const position of [wanted, ...POSITIONS.filter((other) => other !== wanted)]) {
+		let previous = 0;
+		const pitches = [];
+		for (const bar of line) {
+			const moved = [previous, ...FOLDS.filter((octave) => octave !== previous)].map((octave) => ({
+				octave,
+				notes: bar.map((pitch) => pitch === null ? null : pitch + octave)
+			})).find(({ notes }) => solveFingering(notes.filter((pitch) => pitch !== null), POSITION_FRETS[position]));
+			if (!moved) break;
+			previous = moved.octave;
+			pitches.push(moved.notes);
+		}
+		if (pitches.length < line.length) continue;
+		return {
+			position,
+			pitches,
+			fingering: solveFingering(pitches.flat().filter((pitch) => pitch !== null), POSITION_FRETS[position])
+		};
+	}
+	return null;
 }
 // src/generation/phraseExercise.ts
 /** 鋼琴黑鍵上的音才有升、降兩種寫法；其餘的音，例如 G 調的降 7（F），由調號決定。 */
@@ -2509,15 +2726,21 @@ function composeVariation(request, genre, random) {
 	const simple = repeated(bars, chords, barCount);
 	const { bridge } = harmonyFor(genre, request);
 	const plans = barCount === WITH_BRIDGE && SECTION % bars.length === 0 && bridge ? [insertBridge(simple, bridge), simple] : [simple];
+	const songOf = (plan, isEmbellished) => plan.map(({ notes, source }, bar) => {
+		const isVaried = isEmbellished && (bar >= bars.length || needsMore && isSimple[source]);
+		const next = plan[bar + 1]?.notes[0]?.pitch ?? null;
+		return isVaried && bar < barCount - 1 ? embellish(notes, next, random) : notes;
+	});
+	const finish = (plan, song, place) => perform(request, genre, random, song, place, shapesFor(plan.map(({ chord }) => chord), request));
 	for (const plan of plans) {
-		const song = plan.map(({ notes, source }, bar) => {
-			const isVaried = bar >= bars.length || needsMore && isSimple[source];
-			const next = plan[bar + 1]?.notes[0]?.pitch ?? null;
-			return isVaried && bar < barCount - 1 ? embellish(notes, next, random) : notes;
-		});
+		const song = songOf(plan, true);
 		const [place] = placements(toLine(song), request.position);
-		if (!place) continue;
-		return perform(request, genre, random, song, place, shapesFor(plan.map(({ chord }) => chord), request));
+		if (place) return finish(plan, song, place);
+	}
+	for (const isEmbellished of [true, false]) {
+		const song = songOf(simple, isEmbellished);
+		const place = foldedPlacement(toLine(song), request.position);
+		if (place) return finish(simple, song, place);
 	}
 	return null;
 }
@@ -2705,7 +2928,7 @@ function generateRhythm(form, { phrase, ending }, random) {
 /** 長的曲子條件多，一次成功的機會約三分之一；每次不到 1 毫秒，所以多試幾次 */
 var MAX_ATTEMPTS = 100;
 /** 參考的段落節奏特別時，最高點不一定排得進去；試完之後放寬這一項，再試這麼多次 */
-var RELAXED_ATTEMPTS = 100;
+var RELAXED_ATTEMPTS = 400;
 /** 由設定產生一首曲子（設計規劃 5.1）。不合格的曲子不會回傳，只說明原因。 */
 function generateExercise(request) {
 	const genre = GENRES[request.genre];
@@ -2735,6 +2958,7 @@ function generateExercise(request) {
 		ok: true,
 		exercise: fallback
 	};
+	if (request.reference?.likeness === "melody") return failure("段落有一小節的音域太寬，在這個調彈不到。請換一個調，或縮小那一小節最高與最低音的距離");
 	const { min, max } = POSITION_FRETS[request.position];
 	return failure(`在第 ${min}–${max} 格內試了 ${attempts} 次仍找不到合適的旋律，請換一首或改用其他把位`);
 }
@@ -2898,14 +3122,14 @@ function withinOptions(settings) {
 	};
 }
 // src/application/baseSettings.ts
-/** 基底建議的設定，其餘沿用目前的選擇；不能選的換成可選的。 */
-function settingsForBase({ backing }, current = {}) {
+/** 基底建議的設定，其餘沿用目前的選擇。可能超出目前的程度，例如初階最快只到 90 BPM。 */
+function suggestedBy({ backing }, current = {}) {
 	const { genre, key, tempo, accompaniment, chords } = backing;
 	const level = current.level ?? DEFAULT_SETTINGS.level;
+	const { barCounts, chordColors } = optionsFor(genre, level);
 	const isTriads = chords.every(({ quality }) => quality === "major" || quality === "minor");
-	const { barCounts } = optionsFor(genre, level);
 	const barCount = current.barCount ?? barCounts.find((count) => count >= chords.length) ?? barCounts.at(-1);
-	return withinOptions({
+	return {
 		...DEFAULT_SETTINGS,
 		...current,
 		level,
@@ -2914,9 +3138,11 @@ function settingsForBase({ backing }, current = {}) {
 		tempo,
 		accompaniment,
 		barCount,
-		chordColor: isTriads ? "triad" : "added"
-	});
+		chordColor: chosen(chordColors, isTriads ? "triad" : "added")
+	};
 }
+/** 不能選的換成可選的。 */
+var settingsForBase = (base, current = {}) => withinOptions(suggestedBy(base, current));
 // src/application/baseReview.ts
 /** 比這寬的音域，一個把位彈不完 */
 var COMFORTABLE_RANGE = 16;
@@ -2939,17 +3165,18 @@ function adviceFor({ notes, backing }) {
 		return first.pitch && !tones.includes(((tonic + semitonesOf(first.pitch)) % 12 + 12) % 12) ? [index + 1] : [];
 	});
 	const last = notes.findLast(({ pitch }) => pitch).pitch;
+	const isMinorEnding = last.degree === 6 && backing.chords.at(-1).degree === 6;
 	return [
 		...Math.max(...line) - Math.min(...line) > COMFORTABLE_RANGE ? ["音域太寬，盡量在一個八度多一點以內"] : [],
 		...leaps > 1 ? [`有 ${leaps} 處大跳超過六度，不容易唱，也不好彈`] : [],
 		...bars.length >= 4 && repeated === 0 ? ["每小節節奏都不同，沒有重複的動機，會不好記"] : [],
 		...bars.length >= 4 && repeated === bars.length - 1 ? ["每小節節奏都一樣，會單調"] : [],
 		...offChord.length > bars.length / 4 ? [`第 ${offChord.join("、")} 小節的第一個音不在和弦內，聽起來會不穩`] : [],
-		...[
+		...([
 			1,
 			3,
 			5
-		].includes(last.degree) && last.alter === 0 ? [] : ["最後一個音停在 1、3 或 5，才像結束"]
+		].includes(last.degree) || isMinorEnding) && last.alter === 0 ? [] : ["最後一個音停在 1、3 或 5，才像結束"]
 	];
 }
 /** 實際用每種程度與長度試產一次，回傳失敗的原因。 */
@@ -2979,13 +3206,26 @@ var files = argv.slice(2);
 var print = (line) => stdout.write(`${line}\n`);
 var isValid = files.length > 0;
 if (files.length === 0) print("用法：node validate.mjs <基底檔案.json>…");
-for (const file of files) {
-	const result = readBases(readFileSync(file, "utf8"));
+for (const file of files) isValid = validate(file) && isValid;
+exit(isValid ? 0 : 1);
+function validate(file) {
+	const text = contentOf(file);
+	if (text === null) {
+		print(`${file}：不合格\n  錯誤：讀不到這個檔案，請確認路徑`);
+		return false;
+	}
+	const result = readBases(text);
 	const problems = result.ok ? result.bases.flatMap((base) => trialProblems(base).map((problem) => `「${base.name}」${problem}`)) : result.problems;
-	isValid &&= problems.length === 0;
 	print(`${file}：${problems.length === 0 ? "合格，可以匯入" : "不合格"}`);
 	problems.forEach((problem) => print(`  錯誤：${problem}`));
 	if (result.ok) result.bases.forEach((base) => adviceFor(base).forEach((advice) => print(`  建議：「${base.name}」${advice}`)));
+	return problems.length === 0;
 }
-exit(isValid ? 0 : 1);
+function contentOf(file) {
+	try {
+		return decodeText(readFileSync(file));
+	} catch {
+		return null;
+	}
+}
 export {};

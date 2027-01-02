@@ -33,6 +33,32 @@ describe('PhraseBook', () => {
     expect(book.save('夜', [...notes, ...notes], 2).backing).toBeUndefined();
   });
 
+  it('同名的基底可以兩首都留，新的名稱加上沒用過的數字', () => {
+    const { book } = setUp([{ id: 1, name: '夜 2', notes }]);
+    const backing = { genre: 'pop', key: 'G', tempo: 70, accompaniment: 'strum', chords: [{ degree: 1, quality: 'major' }] } as const;
+    book.import({ name: '夜', notes, backing });
+    book.import({ name: '夜', notes, backing }, true);
+    expect(book.getState().phrases.map(({ id, name }) => [id, name])).toEqual([[1, '夜 2'], [2, '夜'], [3, '夜 3']]);
+    expect(book.baseNamed('夜 2')).toBeUndefined(); // 自己輸入的段落不算
+  });
+
+  it('別的分頁匯入後跟著更新，再保存時兩邊的都在', () => {
+    let stored: Phrase[] = [];
+    let notify = () => {};
+    const book = new PhraseBook({
+      load: () => stored,
+      save: (phrases) => { stored = [...phrases]; return true; },
+      onExternalChange: (listener) => { notify = listener; },
+    });
+    const listener = vi.fn();
+    book.onStateChange(listener);
+    stored = [{ id: 1, name: '別的分頁', notes }];
+    notify();
+    expect(listener).toHaveBeenCalledOnce();
+    book.save('這個分頁', notes);
+    expect(stored.map(({ name }) => name)).toEqual(['別的分頁', '這個分頁']);
+  });
+
   it('存不進瀏覽器時仍可使用，但要讓使用者知道', () => {
     const { book } = setUp([], false);
     book.save('主歌', notes);

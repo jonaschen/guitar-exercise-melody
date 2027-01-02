@@ -37,7 +37,7 @@ export interface PhraseBacking {
 }
 
 /** 一段最長幾小節。 */
-export const MAX_PHRASE_BARS = 16;
+export const MAX_PHRASE_BARS = 32;
 
 const SCALE_STEPS = [0, 2, 4, 5, 7, 9, 11];
 /** 十六分音符，也就是三連音以外最細的格線 */

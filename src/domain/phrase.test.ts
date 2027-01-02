@@ -23,10 +23,10 @@ describe('使用者的段落', () => {
     expect(barsOf([])).toEqual([]);
   });
 
-  it('不能超出小節剩下的拍數，也不能超過 16 小節', () => {
+  it('不能超出小節剩下的拍數，也不能超過 32 小節', () => {
     expect(obstacleTo(notes(half, quarter), half)).toBe('barFull');
     expect(obstacleTo(notes(half, quarter), quarter)).toBeNull();
-    expect(obstacleTo(notes(...Array<NoteValue>(32).fill(half)), sixteenth)).toBe('phraseFull');
+    expect(obstacleTo(notes(...Array<NoteValue>(64).fill(half)), sixteenth)).toBe('phraseFull');
   });
 
   it('三連音由正拍開始，而且要湊滿三個才能換別的時值', () => {
