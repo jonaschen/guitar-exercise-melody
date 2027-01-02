@@ -50,17 +50,31 @@ describe('產生基底的技能', () => {
     }
   });
 
+  it('檔案不存在時說明，不會印出程式錯誤；Windows 的 UTF-16 檔案也讀得到', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'base-'));
+    const file = path.join(folder, 'utf16.json');
+    try {
+      writeFileSync(file, `\ufeff${readFileSync(examples[0]!, 'utf8')}`, 'utf16le');
+      const { status, stdout, stderr } = spawnSync(nodeProcess.execPath, [VALIDATOR, path.join(folder, 'none.json'), file], { encoding: 'utf8' });
+      expect([status, stderr]).toEqual([1, '']);
+      expect(stdout).toMatch(/none\.json：不合格\n {2}錯誤：讀不到這個檔案[\s\S]*utf16\.json：合格/);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
+
   it('聽感建議：大跳、不重複、停在不穩定的音、第一個音不在和弦內', () => {
-    const base = (melodies: string[]) => {
+    const base = (melodies: string[], chord = 'G') => {
       const result = readBases(JSON.stringify({
         format: 'guitar-exercise-base', version: 1, name: 'x', genre: 'pop', key: 'G', tempo: 80, accompaniment: 'strum',
-        bars: melodies.map((melody) => ({ chord: 'G', melody })),
+        bars: melodies.map((melody) => ({ chord, melody })),
       }));
       if (!result.ok) throw new Error(result.problems.join());
       return adviceFor(result.bases[0]!).join();
     };
-    const bad = base(["4:4 4':4 1,:2", '4:2. 1:4', '6:1', '4:4 2:2.']);
+    const bad = base(["4:2 4':2", '1,:2. 1,:4', "4':1", '4:4 2:2.']);
     for (const mentioned of ['音域', '大跳', '不好記', '第一個音', '像結束']) expect(bad).toContain(mentioned);
     expect(base(['1:1', '1:1', '1:1', '1:1'])).toContain('單調');
+    expect(base(['6:1'], 'Em')).toBe(''); // 小調的感覺
   });
 });

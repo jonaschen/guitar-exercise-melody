@@ -267,6 +267,7 @@ describe('SettingsPanel', () => {
       render(<SettingsPanel initial={DEFAULT_SETTINGS} phrases={[base]} onGenerate={onGenerate} />);
       const submit = () => fireEvent.click(screen.getByRole('button', { name: '產生練習曲' }));
       choosePhrase('藍調');
+      expect(screen.getByRole('status', { name: '自動更改的設定' }).textContent).toContain('120 BPM → 90 BPM');
       submit();
       const settings = { ...DEFAULT_SETTINGS, genre: 'jazz', key: 'C', tempo: 90, accompaniment: 'strum', chordColor: 'seventh', barCount: 8 };
       const reference = { name: '藍調', notes: base.notes, likeness: 'melody', chords: base.backing!.chords };

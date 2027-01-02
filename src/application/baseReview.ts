@@ -26,13 +26,15 @@ export function adviceFor({ notes, backing }: ExerciseBase): string[] {
     return first!.pitch && !tones.includes((((tonic + semitonesOf(first!.pitch)) % 12) + 12) % 12) ? [index + 1] : [];
   });
   const last = notes.findLast(({ pitch }) => pitch)!.pitch!;
+  // 小調的感覺以 6 為中心，停在第六級和弦的 6 也像結束
+  const isMinorEnding = last.degree === 6 && backing.chords.at(-1)!.degree === 6;
   return [
     ...(Math.max(...line) - Math.min(...line) > COMFORTABLE_RANGE ? ['音域太寬，盡量在一個八度多一點以內'] : []),
     ...(leaps > 1 ? [`有 ${leaps} 處大跳超過六度，不容易唱，也不好彈`] : []),
     ...(bars.length >= 4 && repeated === 0 ? ['每小節節奏都不同，沒有重複的動機，會不好記'] : []),
     ...(bars.length >= 4 && repeated === bars.length - 1 ? ['每小節節奏都一樣，會單調'] : []),
     ...(offChord.length > bars.length / 4 ? [`第 ${offChord.join('、')} 小節的第一個音不在和弦內，聽起來會不穩`] : []),
-    ...([1, 3, 5].includes(last.degree) && last.alter === 0 ? [] : ['最後一個音停在 1、3 或 5，才像結束']),
+    ...(([1, 3, 5].includes(last.degree) || isMinorEnding) && last.alter === 0 ? [] : ['最後一個音停在 1、3 或 5，才像結束']),
   ];
 }
 

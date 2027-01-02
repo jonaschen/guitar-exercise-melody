@@ -24,7 +24,7 @@ import { generateRhythm } from './rhythmGenerator';
 /** 長的曲子條件多，一次成功的機會約三分之一；每次不到 1 毫秒，所以多試幾次 */
 const MAX_ATTEMPTS = 100;
 /** 參考的段落節奏特別時，最高點不一定排得進去；試完之後放寬這一項，再試這麼多次 */
-const RELAXED_ATTEMPTS = 100;
+const RELAXED_ATTEMPTS = 400;
 
 export type GenerationResult = { ok: true; exercise: Exercise } | { ok: false; reason: string };
 
@@ -51,6 +51,9 @@ export function generateExercise(request: ExerciseRequest): GenerationResult {
     if (request.reference) fallback ??= exercise;
   }
   if (fallback) return { ok: true, exercise: fallback };
+  if (request.reference?.likeness === 'melody') {
+    return failure('段落有一小節的音域太寬，在這個調彈不到。請換一個調，或縮小那一小節最高與最低音的距離');
+  }
   const { min, max } = POSITION_FRETS[request.position];
   return failure(`在第 ${min}–${max} 格內試了 ${attempts} 次仍找不到合適的旋律，請換一首或改用其他把位`);
 }

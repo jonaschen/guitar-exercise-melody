@@ -1,0 +1,4 @@
+# Windows 取出檔案時不要換行成 CRLF：技能的檢查工具與說明會逐字比對
+.agents/** text eol=lf
+tools/** text eol=lf
+src/** text eol=lf

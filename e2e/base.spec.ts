@@ -30,6 +30,28 @@ test('匯入技能寫好的基底，產生不同難度與長度的練習曲；�
   await expect(button(page, '播放')).toBeEnabled();
 });
 
+test('連同 AI 的說明一起貼上也能匯入；另一個分頁馬上看得到，兩邊都不會遺失', async ({ page, context }) => {
+  const other = await context.newPage();
+  await other.goto('/');
+  await page.goto('/');
+  const base = (name: string) =>
+    `好的，這是基底：\n\`\`\`json\n{"format":"guitar-exercise-base","version":1,"name":"${name}","genre":"pop","key":"E","tempo":110,"accompaniment":"strum","bars":[{"chord":"Emaj7","melody":"5,:4, 3:4, 5:2"},{"chord":"B7","melody":"7:2 2:2"},],}\n\`\`\`\n請匯入。`;
+  await openImport(page);
+  await page.getByLabel('或貼上內容').fill(base('一'));
+  await button(page, '匯入').click();
+  await expect(title(page)).toHaveText('我的段落「一」・流行・E 大調・110 BPM・2 小節');
+
+  const phrases = other.getByRole('combobox', { name: '參考我的段落' });
+  await phrases.selectOption('一');
+  await expect(other.getByRole('status', { name: '自動更改的設定' })).toContainText('110 BPM → 90 BPM');
+  await button(other, '產生練習曲').click();
+  await expect(title(other)).toContainText('參考「一」（保留旋律）');
+  await openImport(other);
+  await other.getByLabel('或貼上內容').fill(base('二'));
+  await button(other, '匯入').click();
+  await expect(page.getByRole('combobox', { name: '參考我的段落' }).getByRole('option')).toHaveText(['不參考', '一', '二']);
+});
+
 test('貼上有問題的內容時說明原因，不會匯入', async ({ page }) => {
   await page.goto('/');
   await openImport(page);

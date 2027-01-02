@@ -12,7 +12,7 @@ import type { GenreProfile } from './genreProfile';
 import { GENRES } from './genres';
 import { playableChords } from './harmonyGenerator';
 import { GENERATOR_VERSION, toMelody } from './melodyEvents';
-import { placements } from './neck';
+import { foldedPlacement, placements } from './neck';
 import type { ChordShape } from './openChords';
 import { feelFor, rhythmOf, tonicOf } from './phraseReference';
 
@@ -29,7 +29,9 @@ export function phraseExercise(phrase: Phrase, settings: Omit<ExerciseRequest, '
   if (!harmony) return { ok: false, reason: `${settings.key} 調沒有可用的和弦` };
   const backing = accompany(harmony, genre, settings.accompaniment);
 
-  for (const { position, pitches, fingering } of placements(line, settings.position)) {
+  // 基底匯入後一定要能顯示；自己輸入的段落則照原本的音程，不各自移動
+  const folded = phrase.backing ? foldedPlacement(line, settings.position) : null;
+  for (const { position, pitches, fingering } of [...placements(line, settings.position), ...(folded ? [folded] : [])]) {
     const upcoming = fingering.values();
     const exercise: Exercise = {
       request: { ...settings, position, barCount: bars.length, seed: 0 },
