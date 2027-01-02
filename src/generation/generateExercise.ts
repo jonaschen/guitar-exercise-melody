@@ -1,15 +1,14 @@
 import {
   POSITION_FRETS,
-  type Bar,
   type Exercise,
   type ExerciseRequest,
   type MelodyEvent,
 } from '../domain/exercise';
 import { findViolations } from '../domain/exerciseRules';
 import type { FretPosition, MidiPitch } from '../domain/fretboard';
-import { chordSymbol } from '../domain/harmony';
 import { isComplete } from '../domain/phrase';
 import { inSequence } from '../domain/time';
+import { accompany } from './backing';
 import { harmonyFor } from './chordGoals';
 import { solveFingering } from './fingeringSolver';
 import type { GenreProfile, RhythmPattern } from './genreProfile';
@@ -18,14 +17,13 @@ import { generateHarmony, playableProgressions } from './harmonyGenerator';
 import { LEVELS, type LevelLimits } from './levels';
 import { generateMelody } from './melodyGenerator';
 import { MELODY_GOALS } from './melodyGoals';
-import type { ChordShape } from './openChords';
 import { PHRASE_FORMS } from './phraseForm';
 import { arrange, feelFor } from './phraseReference';
 import { seededRandom, type Random } from '../domain/random';
 import { generateRhythm } from './rhythmGenerator';
 
 /** 產生規則改變、同一個 seed 會得到不同曲子時遞增。 */
-export const GENERATOR_VERSION = '5';
+export const GENERATOR_VERSION = '6';
 /** 長的曲子條件多，一次成功的機會約三分之一；每次不到 1 毫秒，所以多試幾次 */
 const MAX_ATTEMPTS = 100;
 
@@ -62,6 +60,7 @@ function findConflict(request: ExerciseRequest, genre: GenreProfile, limits: Lev
   const { tempo, barCount, key } = request;
   if (!limits.chordVoicings.includes(request.chordVoicing)) return '這個程度不能選這種和弦按法';
   if (!genre.chordColors.includes(request.chordColor)) return '這個曲風不能選這種和弦色彩';
+  if (!genre.accompaniments[request.accompaniment]) return '這個曲風不能選這種伴奏';
   if (!limits.positions.includes(request.position)) return '這個程度不能選這個把位';
   if (!limits.melodyGoals.includes(request.melodyGoal)) return '這個程度不能選這種旋律目標';
   if (tempo < limits.tempo.min || tempo > limits.tempo.max) {
@@ -115,13 +114,14 @@ function compose(
     articulated.set(id, played);
     return played;
   };
+  const backing = accompany(harmony, genre, request.accompaniment);
   return {
     request,
     generatorVersion: GENERATOR_VERSION,
     feel: feelFor(genre.feel, reference?.notes.map(({ value }) => value) ?? []),
-    bars: harmony.map((shape, bar) => ({
+    bars: backing.map((played, bar) => ({
       melody: play(toMelody(rhythm[bar]!, melody[bar]!, upcoming)),
-      ...accompany(shape, genre),
+      ...played,
     })),
   };
 }
@@ -137,8 +137,3 @@ export const toMelody = (
       ? { kind: 'rest', start, value }
       : { kind: 'note', start, value, pitch, position: positions.next().value! };
   });
-
-export const accompany = ({ chord, voicing }: ChordShape, { strum, drums }: GenreProfile): Omit<Bar, 'melody'> => ({
-  chords: inSequence(strum.map((value) => ({ value, symbol: chordSymbol(chord), voicing }))),
-  drums: inSequence(drums),
-});

@@ -1,4 +1,4 @@
-import type { ChordColor, ChordVoicing, GenreId, LevelId, MelodyGoal, PositionId } from '../domain/exercise';
+import type { Accompaniment, ChordColor, ChordVoicing, GenreId, LevelId, MelodyGoal, PositionId } from '../domain/exercise';
 import { harmonyFor, type ChordGoals } from './chordGoals';
 import { GENRES } from './genres';
 import { playableProgressions } from './harmonyGenerator';
@@ -18,7 +18,9 @@ export interface ExerciseOptions {
   genres: GenreId[];
   levels: LevelId[];
   chordVoicings: readonly ChordVoicing[];
+  /** 隨和弦按法改變：封閉按法沒有加九和弦 */
   chordColors: readonly ChordColor[];
+  accompaniments: Accompaniment[];
   /** 隨和弦按法與色彩改變 */
   keys: string[];
   positions: readonly PositionId[];
@@ -37,12 +39,14 @@ export function optionsFor(genreId: GenreId, levelId: LevelId, wanted: Partial<C
   const genre = GENRES[genreId];
   const level = LEVELS[levelId];
   if (!genre || !level) throw new RangeError(`尚未提供：${genreId}、${levelId}`);
-  const { barCounts, chordColors } = genre;
+  const { barCounts } = genre;
   const { tempo, chordVoicings, positions, melodyGoals } = level;
-  const harmony = harmonyFor(genre, {
-    chordVoicing: chosen(chordVoicings, wanted.chordVoicing),
-    chordColor: chosen(chordColors, wanted.chordColor),
-  });
+  const chordVoicing = chosen(chordVoicings, wanted.chordVoicing);
+  const keysWith = (chordColor: ChordColor) => {
+    const harmony = harmonyFor(genre, { chordVoicing, chordColor });
+    return COMMON_KEYS.filter((key) => playableProgressions({ key, ...harmony }).length > 0);
+  };
+  const chordColors = genre.chordColors.filter((color) => keysWith(color).length > 0);
   return {
     genres: Object.keys(GENRES) as GenreId[],
     levels: Object.keys(LEVELS) as LevelId[],
@@ -50,7 +54,8 @@ export function optionsFor(genreId: GenreId, levelId: LevelId, wanted: Partial<C
     chordColors,
     positions,
     melodyGoals,
-    keys: COMMON_KEYS.filter((key) => playableProgressions({ key, ...harmony }).length > 0),
+    accompaniments: Object.keys(genre.accompaniments) as Accompaniment[],
+    keys: keysWith(chosen(chordColors, wanted.chordColor)),
     tempo,
     barCounts,
     locked: {

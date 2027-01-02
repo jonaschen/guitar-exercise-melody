@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
-import { PART_GAIN } from '../../src/adapters/alphatab/partGain';
+import { gainOf } from '../../src/adapters/alphatab/partGain';
 import { toAlphaTex, TRACK } from '../../src/adapters/alphatab/toAlphaTex';
 import type { Exercise } from '../../src/domain/exercise';
 import { TICKS_PER_QUARTER } from '../../src/domain/time';
@@ -31,7 +31,7 @@ function synthesize(exercise: Exercise, parts: TrackPart[]): Float32Array {
   for (const part of Object.keys(TRACK) as TrackPart[]) {
     const { primaryChannel, secondaryChannel } = score.tracks[TRACK[part]]!.playbackInfo;
     for (const channel of [primaryChannel, secondaryChannel]) {
-      options.trackVolume.set(channel, parts.includes(part) ? PART_GAIN[part] : 0);
+      options.trackVolume.set(channel, parts.includes(part) ? gainOf(part, exercise) : 0);
     }
   }
   const exporter = new alphaTab.synth.AlphaSynthAudioExporter(options);
@@ -68,10 +68,11 @@ function melodyLead(exercise: Exercise, melody: Float32Array, chords: Float32Arr
 
 describe('各聲部的音量平衡', () => {
   it.each([
-    { genre: 'pop', key: 'G', barCount: 4, chordColor: 'triad', seed: 77 },
-    { genre: 'blues', key: 'A', barCount: 12, chordColor: 'seventh', seed: 1 },
-    { genre: 'jazz', key: 'C', barCount: 4, chordColor: 'seventh', seed: 3 },
-  ] as const)('$genre：旋律聽起來比和弦大聲，鼓聽得到但不蓋過旋律，相加不破音', (song) => {
+    { genre: 'pop', key: 'G', barCount: 4, chordColor: 'triad', accompaniment: 'strum', seed: 77 },
+    { genre: 'pop', key: 'G', barCount: 4, chordColor: 'added', accompaniment: 'arpeggio', seed: 77 },
+    { genre: 'blues', key: 'A', barCount: 12, chordColor: 'seventh', accompaniment: 'strum', seed: 1 },
+    { genre: 'jazz', key: 'C', barCount: 4, chordColor: 'seventh', accompaniment: 'strum', seed: 3 },
+  ] as const)('$genre、$accompaniment：旋律聽起來比和弦大聲，鼓聽得到但不蓋過旋律，相加不破音', (song) => {
     const result = generateExercise({
       level: 'beginner', tempo: 80, chordVoicing: 'open', position: 'open', melodyGoal: 'none', ...song,
     });

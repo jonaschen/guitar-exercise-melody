@@ -8,7 +8,7 @@ import { DEFAULT_FEEL, plannerFor, type FeelSettings, type PracticeFeel } from '
 function song(genre: 'pop' | 'blues', tempo = 80): Exercise {
   const result = generateExercise({
     genre, level: 'beginner', key: 'A', tempo: 80, barCount: genre === 'pop' ? 4 : 12, seed: 1,
-    chordVoicing: 'open', chordColor: genre === 'pop' ? 'triad' : 'seventh', position: 'open', melodyGoal: 'none',
+    chordVoicing: 'open', accompaniment: 'strum', chordColor: genre === 'pop' ? 'triad' : 'seventh', position: 'open', melodyGoal: 'none',
   });
   if (!result.ok) throw new Error(result.reason);
   return { ...result.exercise, request: { ...result.exercise.request, tempo } };

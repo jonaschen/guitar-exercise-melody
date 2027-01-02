@@ -138,16 +138,16 @@ test('數拍途中切換模式，會重新數完再開始', async ({ page }) => 
 test('從反拍開始時退回整拍再數，數拍時游標不動', async ({ page }) => {
   await page.getByRole('checkbox', { name: '預備拍' }).check();
   // 編號 77 的旋律：第 1 小節 4 個四分音符，第 2 小節是四分、兩個八分、二分。
-  // 點譜會跳到那個音，所以由左往右點，直到第 7 個音，也就是第 2 小節第 2 拍的反拍
+  // 分解和弦每半拍一個音。點譜會跳到那個音，所以由左往右點，直到第 12 個，也就是第 2 小節第 2 拍的反拍
   const cursor = (await page.locator('.at-cursor-beat').boundingBox())!;
   const notes = [cursor.x];
-  for (let x = cursor.x + 10; notes.length < 7; x += 8) {
+  for (let x = cursor.x + 10; notes.length < 12; x += 8) {
     await page.mouse.click(x, cursor.y + cursor.height / 2);
     await page.waitForTimeout(80);
     const now = await cursorX(page);
     if (now > notes.at(-1)! + 1) notes.push(now);
   }
-  const [beat, offbeat] = [notes[5]!, notes[6]!];
+  const [beat, offbeat] = [notes[10]!, notes[11]!];
   expect(await cursorX(page)).toBe(offbeat);
 
   await playButton(page).click();

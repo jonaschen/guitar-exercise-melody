@@ -14,7 +14,7 @@ export const pop: GenreProfile = {
     [I, IV, V, I],
   ],
   bridge: [IV, I, IV, V],
-  chordColors: ['triad', 'seventh'],
+  chordColors: ['triad', 'seventh', 'added'],
   scale: [0, 2, 4, 7, 9], // 大調五聲
   passingTones: [],
   chordToneBeats: [0],
@@ -50,11 +50,26 @@ export const pop: GenreProfile = {
       ending: [[h, h], [e, q, e, h], [s, s, s, s, q, h], [qd, e, h], [q, e, e, h]],
     },
   },
-  strum: [half, half],
-  drums: [
-    { pieces: ['kick'], value: quarter },
-    { pieces: ['snare'], value: quarter },
-    { pieces: ['kick'], value: quarter },
-    { pieces: ['snare'], value: quarter },
-  ],
+  accompaniments: {
+    // 低音在第 1、3 拍，其餘在上面三條弦來回，是流行歌最常見的分解和弦
+    arpeggio: {
+      pluck: ['bass', 3, 2, 1, 'altBass', 3, 2, 3],
+      // 小鼓太搶，改成輕踩的踏鈸
+      drums: [
+        { pieces: ['kick'], value: quarter },
+        { pieces: ['hihat'], value: quarter },
+        { pieces: ['kick'], value: quarter },
+        { pieces: ['hihat'], value: quarter },
+      ],
+    },
+    strum: {
+      strum: [half, half],
+      drums: [
+        { pieces: ['kick'], value: quarter },
+        { pieces: ['snare'], value: quarter },
+        { pieces: ['kick'], value: quarter },
+        { pieces: ['snare'], value: quarter },
+      ],
+    },
+  },
 };

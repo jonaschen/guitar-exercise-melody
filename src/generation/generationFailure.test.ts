@@ -13,7 +13,7 @@ describe('把位內找不到旋律', () => {
       key: 'G',
       tempo: 80,
       barCount: 4,
-      chordVoicing: 'open',
+      chordVoicing: 'open', accompaniment: 'strum',
       chordColor: 'triad',
       position: 'fret5',
       melodyGoal: 'none',

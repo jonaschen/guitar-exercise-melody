@@ -1,4 +1,4 @@
-import type { FretPosition, FretRange, MidiPitch, Voicing } from './fretboard';
+import type { FretPosition, FretRange, MidiPitch, StringNo, Voicing } from './fretboard';
 import type { PhraseNote } from './phrase';
 import type { NoteValue, Tick } from './time';
 
@@ -7,7 +7,11 @@ export type LevelId = 'beginner' | 'intermediate';
 export type PositionId = 'open' | 'fret5' | 'fret7';
 
 export type ChordVoicing = 'open' | 'barre';
-export type ChordColor = 'triad' | 'seventh';
+/** added 是加九和弦為主的色彩和弦，聽起來比較開闊。 */
+export type ChordColor = 'triad' | 'seventh' | 'added';
+
+/** 和弦軌的彈法：整組刷下去，或一條一條撥的分解和弦。 */
+export type Accompaniment = 'arpeggio' | 'strum';
 
 export type MelodyGoal = 'none' | 'alternatePicking' | 'legato';
 
@@ -38,6 +42,7 @@ export interface ExerciseRequest {
   barCount: number;
   chordVoicing: ChordVoicing;
   chordColor: ChordColor;
+  accompaniment: Accompaniment;
   position: PositionId;
   melodyGoal: MelodyGoal;
   reference?: PhraseReference;
@@ -66,7 +71,10 @@ export interface ChordEvent {
   start: Tick;
   value: NoteValue;
   symbol: string;
+  /** 左手按的整個和弦 */
   voicing: Voicing;
+  /** 分解和弦這一下撥哪幾條弦，撥完讓聲音延續；沒有時整組刷下去 */
+  strings?: readonly StringNo[];
 }
 
 /** hihat 是用腳踩的踩鈸。 */

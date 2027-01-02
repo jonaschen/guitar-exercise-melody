@@ -9,7 +9,7 @@ import type { ScoreView, TransportState } from './ports';
 function exerciseAt(tempo: number): Exercise {
   const result = generateExercise({
     genre: 'pop', level: 'beginner', key: 'G', tempo: 80, barCount: 4, seed: 77,
-    chordVoicing: 'open', chordColor: 'triad', position: 'open', melodyGoal: 'none',
+    chordVoicing: 'open', accompaniment: 'strum', chordColor: 'triad', position: 'open', melodyGoal: 'none',
   });
   if (!result.ok) throw new Error(result.reason);
   return { ...result.exercise, request: { ...result.exercise.request, tempo } };

@@ -8,7 +8,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const fretboard = (page: Page) => page.getByRole('img', { name: /^指板：/ });
 
 const request: ExerciseRequest = {
-  genre: 'pop', level: 'beginner', key: 'G', tempo: 80, barCount: 4, chordVoicing: 'open', chordColor: 'triad', position: 'open', melodyGoal: 'none', seed: 77,
+  genre: 'pop', level: 'beginner', key: 'G', tempo: 80, barCount: 4, chordVoicing: 'open', accompaniment: 'arpeggio', chordColor: 'triad', position: 'open', melodyGoal: 'none', seed: 77,
 };
 function songOf(changed: Partial<ExerciseRequest> = {}): Exercise {
   const result = generateExercise({ ...request, ...changed });
@@ -72,7 +72,7 @@ test('搖擺、循環加隨機靜音時，仍標出循環範圍內的音', async
   await expect(page.getByRole('heading', { level: 2 })).toContainText('藍調');
   const title = (await page.getByRole('heading', { level: 2 }).textContent())!;
   const [, key, tempo, seed] = /・([A-G]) 調・(\d+) BPM・12 小節・編號 (\d+)$/.exec(title)!;
-  const song = songOf({ genre: 'blues', key: key!, tempo: Number(tempo), seed: Number(seed), barCount: 12, chordColor: 'seventh' });
+  const song = songOf({ genre: 'blues', key: key!, tempo: Number(tempo), seed: Number(seed), barCount: 12, chordColor: 'seventh', accompaniment: 'strum' });
 
   await skipCountIn(page);
   await page.getByRole('checkbox', { name: '指板' }).check();

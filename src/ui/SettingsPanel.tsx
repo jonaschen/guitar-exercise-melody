@@ -11,6 +11,7 @@ import { RecallForm } from './RecallForm';
 import { useHotkeys } from './useHotkeys';
 import {
   barCountLabel,
+  ACCOMPANIMENT_LABELS,
   CHORD_COLOR_LABELS,
   CHORD_VOICING_LABELS,
   GENRE_LABELS,
@@ -98,6 +99,13 @@ export function SettingsPanel({ initial, phrases = [], onGenerate, onChange }: S
             value={settings.chordColor}
             labelOf={(color) => CHORD_COLOR_LABELS[color]}
             onChange={(chordColor) => change({ chordColor })}
+          />
+          <SelectField
+            label="伴奏"
+            options={options.accompaniments}
+            value={settings.accompaniment}
+            labelOf={(accompaniment) => ACCOMPANIMENT_LABELS[accompaniment]}
+            onChange={(accompaniment) => change({ accompaniment })}
           />
           <SelectField
             label="把位"

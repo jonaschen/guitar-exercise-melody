@@ -10,7 +10,7 @@ export { optionsFor, type Locked } from '../generation/options';
 /** 使用者可以選的設定。 */
 export type ExerciseSettings = Pick<
   ExerciseRequest,
-  'genre' | 'level' | 'chordVoicing' | 'chordColor' | 'position' | 'melodyGoal' | 'key' | 'tempo' | 'barCount'
+  'genre' | 'level' | 'chordVoicing' | 'chordColor' | 'accompaniment' | 'position' | 'melodyGoal' | 'key' | 'tempo' | 'barCount'
 >;
 
 /** 產生練習曲時送出的內容：設定，以及可有可無的參考段落。 */
@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: ExerciseSettings = {
   level: 'beginner',
   chordVoicing: 'open',
   chordColor: 'triad',
+  accompaniment: 'arpeggio',
   position: 'open',
   melodyGoal: 'none',
   key: 'G',
@@ -29,7 +30,7 @@ export const DEFAULT_SETTINGS: ExerciseSettings = {
 };
 /** 換曲風或程度後，把不能選的設定換成第一個可選的，速度換成最接近的，其餘保留。 */
 export function withinOptions(settings: ExerciseSettings): ExerciseSettings {
-  const { keys, barCounts, tempo, chordVoicings, chordColors, positions, melodyGoals } = optionsFor(
+  const { keys, barCounts, tempo, chordVoicings, chordColors, accompaniments, positions, melodyGoals } = optionsFor(
     settings.genre,
     settings.level,
     settings,
@@ -38,6 +39,7 @@ export function withinOptions(settings: ExerciseSettings): ExerciseSettings {
     ...settings,
     chordVoicing: chosen(chordVoicings, settings.chordVoicing),
     chordColor: chosen(chordColors, settings.chordColor),
+    accompaniment: chosen(accompaniments, settings.accompaniment),
     position: chosen(positions, settings.position),
     melodyGoal: chosen(melodyGoals, settings.melodyGoal),
     key: chosen(keys, settings.key),
@@ -48,7 +50,7 @@ export function withinOptions(settings: ExerciseSettings): ExerciseSettings {
 
 /** 面板上由上到下的順序。 */
 const SETTING_ORDER = [
-  'genre', 'level', 'chordVoicing', 'chordColor', 'position', 'melodyGoal', 'key', 'tempo', 'barCount',
+  'genre', 'level', 'chordVoicing', 'chordColor', 'accompaniment', 'position', 'melodyGoal', 'key', 'tempo', 'barCount',
 ] as const satisfies readonly (keyof ExerciseSettings)[];
 
 /** 哪些設定不同，依面板的順序。 */

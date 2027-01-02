@@ -25,8 +25,8 @@ import type { Tick } from '../../domain/time';
 import { applyCountLabels } from './countLabelTexts';
 import { LineScroller } from './LineScroller';
 import { applyNotations } from './melodyNotations';
-import { countableStart, replaceClicks, silenceBars } from './metronomeEvents';
-import { PART_GAIN } from './partGain';
+import { countableStart, endAtBarLines, replaceClicks, silenceBars } from './metronomeEvents';
+import { gainOf } from './partGain';
 import { beatStarts, inFirstRound, isSamePlan, roundAt, samePlace, startAt, TimedAlphaTabApi } from './playbackTiming';
 import { PracticeCursor } from './PracticeCursor';
 import { applyColors } from './scoreColors';
@@ -72,7 +72,10 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
     this.#api = new TimedAlphaTabApi(surface, {
       core: { fontDirectory: `${assetBaseUrl}font/` },
       // 曲子一律是標準調弦，不需要在譜上方說明
-      notation: { elements: new Map([[NotationElement.GuitarTuning, false]]) },
+      notation: { elements: new Map([
+          [NotationElement.GuitarTuning, false],
+          [NotationElement.EffectLetRing, false], // 分解和弦全都延續，每一行都標會太擠
+        ]) },
       player: {
         playerMode: PlayerMode.EnabledSynthesizer,
         soundFont: `${assetBaseUrl}soundfont/default.sf3`,
@@ -99,6 +102,7 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
     this.#api.playerReady.on(() => this.#syncPlayback());
     this.#api.midiLoad.on((midi) => {
       const { clicks, mutedBars } = this.#plan();
+      endAtBarLines(midi);
       replaceClicks(midi, clicks);
       silenceBars(midi, mutedBars);
     });
@@ -310,20 +314,20 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
     if (part === 'metronome') {
       // 節拍器沒有獨立的靜音開關。一下都不響時，AlphaTab 會自動補回整排，所以也用音量關掉
       const isSilent = muted || this.#plan().clicks.length === 0;
-      this.#api.metronomeVolume = isSilent ? 0 : volume * PART_GAIN.metronome;
+      this.#api.metronomeVolume = isSilent ? 0 : volume * gainOf('metronome', this.#exercise);
       this.#applyCountIn();
       return;
     }
     const track = this.#api.score?.tracks[TRACK[part]];
     if (!track) return;
     this.#api.changeTrackMute([track], muted);
-    this.#api.changeTrackVolume([track], volume * PART_GAIN[part]);
+    this.#api.changeTrackVolume([track], volume * gainOf(part, this.#exercise));
   }
 
   /** 音量是 0 時 AlphaTab 會直接跳過預備拍，所以開啟時至少留一點聲音。 */
   #applyCountIn(): void {
     this.#api.countInVolume = this.#hasCountIn
-      ? Math.max(this.#mix.metronome.volume, 0.1) * PART_GAIN.metronome
+      ? Math.max(this.#mix.metronome.volume, 0.1) * gainOf('metronome', this.#exercise)
       : 0;
   }
 

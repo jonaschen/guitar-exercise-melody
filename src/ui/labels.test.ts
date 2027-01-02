@@ -8,7 +8,7 @@ const request: ExerciseRequest = {
   key: 'G',
   tempo: 80,
   barCount: 4,
-  chordVoicing: 'open',
+  chordVoicing: 'open', accompaniment: 'arpeggio',
   chordColor: 'triad',
   position: 'open',
   melodyGoal: 'none',
@@ -18,13 +18,13 @@ const request: ExerciseRequest = {
 describe('describeExercise', () => {
   it('按法、色彩、把位與旋律目標和預設不同時才寫出來', () => {
     expect(describeExercise(request)).toBe('流行・中階・G 大調・80 BPM・4 小節・編號 77');
-    expect(describeExercise({ ...request, chordVoicing: 'barre', chordColor: 'seventh', position: 'fret5', melodyGoal: 'legato' })).toBe(
-      '流行・中階・封閉和弦・七和弦・第 5 把位・圓滑音・G 大調・80 BPM・4 小節・編號 77',
+    expect(describeExercise({ ...request, chordVoicing: 'barre', chordColor: 'seventh', accompaniment: 'strum', position: 'fret5', melodyGoal: 'legato' })).toBe(
+      '流行・中階・封閉和弦・七和弦・刷奏・第 5 把位・圓滑音・G 大調・80 BPM・4 小節・編號 77',
     );
   });
 
-  it('藍調與爵士固定七和弦，不必寫出來', () => {
-    expect(describeExercise({ ...request, genre: 'jazz', chordColor: 'seventh' })).toBe(
+  it('藍調與爵士固定七和弦與刷奏，不必寫出來', () => {
+    expect(describeExercise({ ...request, genre: 'jazz', chordColor: 'seventh', accompaniment: 'strum' })).toBe(
       '爵士・中階・G 大調・80 BPM・4 小節・編號 77',
     );
   });

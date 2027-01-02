@@ -16,6 +16,9 @@ const barViolations = ({ melody, chords }: Bar, frets: FretRange): string[] => [
   ...(fillsBar(melody) ? [] : ['旋律沒有剛好填滿小節']),
   ...(fillsBar(chords) ? [] : ['和弦沒有剛好填滿小節']),
   ...melodyViolations(melody, frets),
+  ...(chords.every(({ strings, voicing }) => !strings || (strings.length > 0 && strings.every((string) => voicing[string] !== null)))
+    ? []
+    : ['分解和弦撥到沒有按的弦']),
   ...chords.filter((chord) => !matchesSymbol(chord)).map(({ symbol }) => `按法與和弦名稱 ${symbol} 不符`),
 ];
 

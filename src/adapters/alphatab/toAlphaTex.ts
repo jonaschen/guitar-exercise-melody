@@ -103,10 +103,12 @@ function chordLines(bars: Bar[]): string[] {
   );
 }
 
-function chordBeat({ symbol, value, voicing }: ChordEvent, showSymbol: boolean): string {
-  const notes = STRING_NUMBERS.flatMap((string) => {
+/** 分解和弦的每個音都讓它延續，不在換下一條弦時切斷。 */
+function chordBeat({ symbol, value, voicing, strings = STRING_NUMBERS }: ChordEvent, showSymbol: boolean): string {
+  const isPlucked = strings !== STRING_NUMBERS;
+  const notes = strings.flatMap((string) => {
     const fret = voicing[string];
-    return fret === null ? [] : [`${fret}.${string}`];
+    return fret === null ? [] : [`${fret}.${string}${isPlucked ? '{lr}' : ''}`];
   });
   return beat(`(${notes.join(' ')})`, value, showSymbol ? [`ch "${symbol}"`] : []);
 }
