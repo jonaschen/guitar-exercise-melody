@@ -86,6 +86,10 @@ export class TimedAlphaTabApi extends AlphaTabApi {
 export const beatStarts = (score: model.Score): Tick[] =>
   [...new Set(beatsOf(score).map((beat) => beat.absolutePlaybackStart))].sort((a, b) => a - b);
 
+/** 播放到 tick 時，正在響的是譜上由哪裡開始的音。 */
+export const startAt = (tick: Tick, starts: readonly Tick[], toPlaybackTick: Timing): Tick =>
+  starts.findLast((start) => toPlaybackTick(start) <= tick) ?? 0;
+
 /** 播放時間由 before 換成 after 後，原本的播放位置對應到哪裡。在音的中間時依比例換算。 */
 export function samePlace(tick: Tick, starts: readonly Tick[], before: Timing, after: Timing): Tick {
   const next = starts.findIndex((start) => before(start) > tick);

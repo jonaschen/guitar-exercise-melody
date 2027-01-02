@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Exercise } from '../../domain/exercise';
 import type { Repeat } from '../../domain/playback';
 import { sampleExercise } from './sampleExercise';
-import { beatStarts, inFirstRound, isSamePlan, samePlace, withPlaybackTiming, withRepeat } from './playbackTiming';
+import { beatStarts, inFirstRound, isSamePlan, samePlace, startAt, withPlaybackTiming, withRepeat } from './playbackTiming';
 import { toAlphaTex } from './toAlphaTex';
 
 /** 只移動反拍，移到 3:1 的位置。 */
@@ -140,5 +140,14 @@ describe('展開好幾輪', () => {
     const at = [0.5, 1, 2.75, 3, 3.5, 6.25, 7, 7.5].map((bar) => inFirstRound(bar * BAR, repeat) / BAR);
     expect(at).toEqual([0.5, 1, 2.75, 1, 1.5, 2.25, 3, 3.5]);
     expect(inFirstRound(5 * BAR, null)).toBe(5 * BAR);
+  });
+});
+
+describe('正在響的音', () => {
+  const starts = [0, 480, 960, 1440];
+  it('由播放位置找到譜上的起點；搖擺的反拍要到移動後的位置才算開始', () => {
+    expect([0, 479, 480, 959, 5000].map((tick) => startAt(tick, starts, straight))).toEqual([0, 0, 480, 480, 1440]);
+    expect([480, 719, 720, 960].map((tick) => startAt(tick, starts, swing))).toEqual([0, 0, 480, 960]);
+    expect(startAt(100, [], straight)).toBe(0);
   });
 });

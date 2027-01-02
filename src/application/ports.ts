@@ -1,5 +1,6 @@
 import type { Exercise } from '../domain/exercise';
 import type { BarRange, CountLabel } from '../domain/playback';
+import type { Tick } from '../domain/time';
 
 export type { BarRange } from '../domain/playback';
 
@@ -24,6 +25,13 @@ export type TransportState =
 
 /** 開啟網站時，預備拍是否開啟；畫面與播放器都由這裡取得。 */
 export const COUNT_IN_AT_START = true;
+
+/** 播放到哪裡。只在換到下一個音或休止時通知。 */
+export interface PlaybackPosition {
+  /** 目前這個音在譜上的起點，由曲首算起；和搖擺、循環了幾輪無關 */
+  getPosition(): Tick;
+  onPositionChange(listener: () => void): Unsubscribe;
+}
 
 /** 循環播放時，每播完一輪通知一次。 */
 export interface RoundCounter {
