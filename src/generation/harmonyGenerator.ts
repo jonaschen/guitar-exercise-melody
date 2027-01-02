@@ -48,10 +48,12 @@ export function generateHarmony(options: HarmonyOptions, random: Random): ChordS
   });
 }
 
-const toChord = ({ degree, quality }: DegreeChord, scale: string[]): Chord => ({
+export const toChord = ({ degree, quality }: DegreeChord, scale: string[]): Chord => ({
   root: scale[degree - 1]!,
   quality,
 });
 
-const findShape = (chord: Chord, shapes: readonly ChordShape[]) =>
-  shapes.find((shape) => chordSymbol(shape.chord) === chordSymbol(chord));
+/** 加九和弦沒有順手的按法時，改用大三和弦。 */
+const findShape = (chord: Chord, shapes: readonly ChordShape[]): ChordShape | undefined =>
+  shapes.find((shape) => chordSymbol(shape.chord) === chordSymbol(chord)) ??
+  (chord.quality === 'add9' ? findShape({ ...chord, quality: 'major' }, shapes) : undefined);

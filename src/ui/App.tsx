@@ -1,6 +1,7 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import './app.css';
 import { DEFAULT_SETTINGS, type ExerciseSettings, type ExerciseStudio } from '../application/exerciseStudio';
+import { settingsFor } from '../application/baseSettings';
 import type { CountGuide } from '../application/countGuide';
 import type { Exercise } from '../domain/exercise';
 import type { FeelGuide } from '../application/feelGuide';
@@ -83,7 +84,7 @@ export function App({
             }}
           />
           <div className="studio">
-            <PhrasePanel book={phrases} onShow={(phrase) => studio.showPhrase(phrase, settings.current)} />
+            <PhrasePanel book={phrases} onShow={(phrase) => studio.showPhrase(phrase, settingsFor(phrase, settings.current))} />
             {problem && <p role="alert">無法產生練習曲：{problem}</p>}
             <PlaybackBar
               transport={transport}

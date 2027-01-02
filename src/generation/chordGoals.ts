@@ -29,7 +29,7 @@ function withAdded({ degree, quality }: DegreeChord): DegreeChord {
 }
 
 /** 三和弦加上調內的七音：第五級是屬七和弦，其餘的大三和弦是大七和弦。已經是七和弦的不變。 */
-function withSeventh({ degree, quality }: DegreeChord): DegreeChord {
+export function withSeventh({ degree, quality }: DegreeChord): DegreeChord {
   if (quality === 'minor') return { degree, quality: 'minor7' };
   if (quality === 'major') return { degree, quality: degree === 5 ? 'dominant7' : 'major7' };
   return { degree, quality };

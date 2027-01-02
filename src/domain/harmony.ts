@@ -9,6 +9,14 @@ export interface Chord {
   quality: ChordQuality;
 }
 
+export type ScaleDegree = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/** 以大調音階的第幾級表示和弦，與調無關。 */
+export interface DegreeChord {
+  degree: ScaleDegree;
+  quality: ChordQuality;
+}
+
 const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 const LETTER_PITCHES = [0, 2, 4, 5, 7, 9, 11];
 const ACCIDENTALS: Record<string, number> = { '': 0, '#': 1, b: -1 };
@@ -21,6 +29,8 @@ const CHORDS: Record<ChordQuality, { suffix: string; intervals: number[] }> = {
   major7: { suffix: 'maj7', intervals: [0, 4, 7, 11] },
   add9: { suffix: 'add9', intervals: [0, 4, 7, 2] },
 };
+
+export const CHORD_QUALITIES = Object.keys(CHORDS) as ChordQuality[];
 
 const wrap = (semitones: number): PitchClass => ((semitones % 12) + 12) % 12;
 

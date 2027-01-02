@@ -1,4 +1,5 @@
 import type { FretPosition, FretRange, MidiPitch, StringNo, Voicing } from './fretboard';
+import type { DegreeChord } from './harmony';
 import type { PhraseNote } from './phrase';
 import type { NoteValue, Tick } from './time';
 
@@ -22,14 +23,16 @@ export const POSITION_FRETS: Record<PositionId, FretRange> = {
   fret7: { min: 7, max: 10 },
 };
 
-/** 只參考節奏，或連旋律的高低起伏也參考。 */
-export type Likeness = 'rhythm' | 'contour';
+/** 只參考節奏、連旋律的高低起伏也參考，或保留原本的旋律，只依程度與長度變化。 */
+export type Likeness = 'rhythm' | 'contour' | 'melody';
 
 /** 產生新曲時參考的段落。內容整份放進設定，之後修改段落也不影響這首曲子。 */
 export interface PhraseReference {
   name: string;
   notes: readonly PhraseNote[];
   likeness: Likeness;
+  /** 段落指定的和弦，每小節一個。只有保留旋律時使用 */
+  chords?: readonly DegreeChord[];
 }
 
 /** 決定曲子內容的設定；改了就要重新產生。 */

@@ -23,7 +23,7 @@ const entered = () =>
   within(screen.getByRole('list', { name: '輸入的音' }))
     .queryAllByRole('img')
     .map((note) => note.getAttribute('aria-label'));
-const hint = () => screen.getByRole('status').textContent;
+const hint = () => screen.getByRole('status', { name: '輸入進度' }).textContent;
 const saved: Phrase = {
   id: 1,
   name: '副歌',

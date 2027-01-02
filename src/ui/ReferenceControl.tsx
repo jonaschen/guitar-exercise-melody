@@ -40,7 +40,12 @@ export function ReferenceControl({ phrases, chosen, likeness, barCount, onChoose
       {chosen && (
         <ChoiceGroup legend="旋律" options={LIKENESSES} value={likeness} labelOf={(each) => LIKENESS_LABELS[each]} onChange={onLikenessChange} />
       )}
-      {chosen && barsOf(chosen.notes).length > barCount && <p className="hint">只用到段落的前 {barCount} 小節。</p>}
+      {chosen && barsOf(chosen.notes).length > barCount && (
+        <p className="hint">
+          只用到段落的前 {likeness === 'melody' ? `${barCount - 1} 小節，再接原本的結尾` : `${barCount} 小節`}。
+        </p>
+      )}
+      {chosen && likeness === 'melody' && <p className="hint">初階會化簡節奏，中階的音較多。重複的部分會變奏。</p>}
     </div>
   );
 }

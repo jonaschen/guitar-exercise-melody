@@ -3,6 +3,7 @@ import {
   BAR_TICKS, barsOf, isComplete, lengthOf, MAX_PHRASE_BARS, obstacleTo, TICKS_PER_QUARTER, withRests, type PhraseBook,
 } from '../application/phraseBook';
 import type { Phrase, PhraseNote, PhrasePitch } from '../domain/phrase';
+import { BaseImport } from './BaseImport';
 import { ChoiceGroup } from './ChoiceGroup';
 import { ALTER_LABELS, NOTE_VALUES, OBSTACLE_LABELS, OCTAVE_LABELS, phraseNoteLabel, type NoteValueId } from './phraseLabels';
 import { PhraseNoteText } from './PhraseNoteText';
@@ -19,6 +20,8 @@ interface Draft {
   name: string;
   notes: readonly PhraseNote[];
   isChanged: boolean;
+  /** 基底才有；小節數改變後就不再使用 */
+  backing?: Phrase['backing'];
 }
 
 const EMPTY: Draft = { name: '', notes: [], isChanged: false };
@@ -43,8 +46,11 @@ export function PhrasePanel({ book, onShow }: PhrasePanelProps) {
   const obstacle = obstacleTo(notes, value);
   const left = (BAR_TICKS - (lengthOf(notes) % BAR_TICKS)) % BAR_TICKS;
 
-  const show = ({ id, name, notes: shown }: Pick<Draft, 'id' | 'name' | 'notes'>) => {
-    if (shown.some(({ pitch }) => pitch)) onShow({ id: id ?? 0, name: name.trim() || '未命名', notes: withRests(shown) });
+  const show = ({ id, name, notes: shown, backing }: Omit<Draft, 'isChanged'>) => {
+    if (!shown.some(({ pitch }) => pitch)) return;
+    const filled = withRests(shown);
+    const fits = backing?.chords.length === barsOf(filled).length;
+    onShow({ id: id ?? 0, name: name.trim() || '未命名', notes: filled, ...(fits && backing && { backing }) });
   };
   const write = (next: readonly PhraseNote[]) => {
     const changed = { ...draft, notes: next, isChanged: true };
@@ -77,6 +83,7 @@ export function PhrasePanel({ book, onShow }: PhrasePanelProps) {
             <li key={phrase.id}>
               <button type="button" aria-pressed={phrase.id === draft.id} onClick={() => open(phrase)}>
                 {phrase.name}
+                {phrase.backing && <small>（基底）</small>}
               </button>
               <button type="button" className="small" aria-label={`刪除 ${phrase.name}`} onClick={() => remove(phrase)}>
                 刪除
@@ -85,6 +92,7 @@ export function PhrasePanel({ book, onShow }: PhrasePanelProps) {
           ))}
         </ul>
       )}
+      <BaseImport book={book} onImported={open} />
       {isUnsaved && <p role="alert">瀏覽器沒有存下段落，關掉這個網頁後就會消失。請檢查是否為無痕視窗。</p>}
 
       <ol className="phrase-bars" aria-label="輸入的音">
@@ -96,7 +104,7 @@ export function PhrasePanel({ book, onShow }: PhrasePanelProps) {
           </li>
         ))}
       </ol>
-      <p className="hint" role="status">
+      <p className="hint" role="status" aria-label="輸入進度">
         {notes.length === 0
           ? '先選時值，再點 1–7 或休止，一個一個加上去。調、速度與伴奏用設定面板目前的選擇。'
           : left > 0

@@ -25,6 +25,7 @@ Git escapes the Chinese filename in its output by default; use `git -c core.quot
 | `npm run arch` | Layer rules in `.dependency-cruiser.mjs` |
 | `npm run test` | Vitest: `*.test.ts` run in Node, `*.test.tsx` in jsdom |
 | `npm run e2e` | Playwright against the production build, using the installed Chrome |
+| `npm run skill` | Rebuilds the skill's `validate.mjs` from `tools/validateBase.ts`. Run it after changing import or generation code, or a test fails |
 | `npm run dev` | Dev server |
 
 - One test file: `npx vitest run src/ui/PlayControl.test.tsx`. One test by name: `npx vitest run -t "<text>"`.

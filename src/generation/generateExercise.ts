@@ -2,28 +2,25 @@ import {
   POSITION_FRETS,
   type Exercise,
   type ExerciseRequest,
-  type MelodyEvent,
 } from '../domain/exercise';
 import { findViolations } from '../domain/exerciseRules';
-import type { FretPosition, MidiPitch } from '../domain/fretboard';
 import { isComplete } from '../domain/phrase';
-import { inSequence } from '../domain/time';
 import { accompany } from './backing';
 import { harmonyFor } from './chordGoals';
 import { solveFingering } from './fingeringSolver';
-import type { GenreProfile, RhythmPattern } from './genreProfile';
+import type { GenreProfile } from './genreProfile';
 import { GENRES } from './genres';
 import { generateHarmony, playableProgressions } from './harmonyGenerator';
+import { articulated, GENERATOR_VERSION, toMelody } from './melodyEvents';
 import { LEVELS, type LevelLimits } from './levels';
 import { generateMelody } from './melodyGenerator';
 import { MELODY_GOALS } from './melodyGoals';
 import { PHRASE_FORMS } from './phraseForm';
 import { arrange, feelFor } from './phraseReference';
+import { composeVariation } from './melodyVariation';
 import { seededRandom, type Random } from '../domain/random';
 import { generateRhythm } from './rhythmGenerator';
 
-/** 產生規則改變、同一個 seed 會得到不同曲子時遞增。 */
-export const GENERATOR_VERSION = '6';
 /** 長的曲子條件多，一次成功的機會約三分之一；每次不到 1 毫秒，所以多試幾次 */
 const MAX_ATTEMPTS = 100;
 
@@ -43,7 +40,9 @@ export function generateExercise(request: ExerciseRequest): GenerationResult {
   /** 參考的段落可能沒有短音，練不到旋律目標；這時照段落的節奏，不強求目標 */
   let fallback: Exercise | null = null;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const exercise = compose(request, genre, limits, random);
+    const exercise = request.reference?.likeness === 'melody'
+      ? composeVariation({ ...request, reference: request.reference }, genre, random)
+      : compose(request, genre, limits, random);
     if (!exercise || findViolations(exercise).length > 0) continue;
     if (isPractised(exercise.bars)) return { ok: true, exercise };
     if (request.reference) fallback ??= exercise;
@@ -106,14 +105,7 @@ function compose(
   if (!positions) return null;
 
   const upcoming = positions.values();
-  // 完全相同的重複，奏法也相同
-  const articulated = new Map<string, MelodyEvent[]>();
-  const play = (notes: MelodyEvent[]) => {
-    const id = JSON.stringify(notes);
-    const played = articulated.get(id) ?? articulate(notes, random);
-    articulated.set(id, played);
-    return played;
-  };
+  const play = articulated(articulate, random);
   const backing = accompany(harmony, genre, request.accompaniment);
   return {
     request,
@@ -125,15 +117,3 @@ function compose(
     })),
   };
 }
-
-export const toMelody = (
-  pattern: RhythmPattern,
-  pitches: (MidiPitch | null)[],
-  positions: Iterator<FretPosition, undefined>,
-): MelodyEvent[] =>
-  inSequence(pattern).map(({ start, value }, index) => {
-    const pitch = pitches[index]!;
-    return pitch === null
-      ? { kind: 'rest', start, value }
-      : { kind: 'note', start, value, pitch, position: positions.next().value! };
-  });

@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "skill": "node tools/skill.mjs",
     "check": "npm run typecheck && npm run lint && npm run arch && npm run test && npm run e2e"
   },
   "dependencies": {

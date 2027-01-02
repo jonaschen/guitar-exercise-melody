@@ -1,0 +1,23 @@
+{
+  "format": "guitar-exercise-base",
+  "version": 1,
+  "name": "末班車藍調",
+  "genre": "blues",
+  "key": "A",
+  "tempo": 84,
+  "accompaniment": "strum",
+  "bars": [
+    { "chord": "A7", "melody": "1:8 b3:8 4:4 5:8 4:8 b3:4" },
+    { "chord": "A7", "melody": "1:2 0:2" },
+    { "chord": "A7", "melody": "1:8 b3:8 4:4 5:8 b7:8 5:4" },
+    { "chord": "A7", "melody": "5:2 0:2" },
+    { "chord": "D7", "melody": "1:8 b3:8 4:4 5:8 4:8 b3:4" },
+    { "chord": "D7", "melody": "1:2 0:2" },
+    { "chord": "A7", "melody": "1:8 b3:8 4:4 5:8 b7:8 5:4" },
+    { "chord": "A7", "melody": "5:2 0:2" },
+    { "chord": "E7", "melody": "5:4 b7:8 5:8 4:8 b3:8 4:4" },
+    { "chord": "D7", "melody": "4:4 5:8 4:8 b3:8 1:8 b3:4" },
+    { "chord": "A7", "melody": "1:8 b3:8 4:8 b3:8 1:4 b7,:4" },
+    { "chord": "E7", "melody": "1:2 0:2" }
+  ]
+}

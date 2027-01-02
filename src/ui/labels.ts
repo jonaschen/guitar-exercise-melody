@@ -11,7 +11,7 @@ export const NOTATION_LABELS: Record<Notation, string> = { standard: '五線譜'
 export const GENRE_LABELS: Record<GenreId, string> = { pop: '流行', blues: '藍調', jazz: '爵士' };
 export const LEVEL_LABELS: Record<LevelId, string> = { beginner: '初階', intermediate: '中階' };
 export const CHORD_VOICING_LABELS: Record<ChordVoicing, string> = { open: '開放', barre: '封閉' };
-export const CHORD_COLOR_LABELS: Record<ChordColor, string> = { triad: '三和弦', seventh: '七和弦', added: '加九和弦' };
+export const CHORD_COLOR_LABELS: Record<ChordColor, string> = { triad: '三和弦', seventh: '七和弦', added: '色彩和弦' };
 export const ACCOMPANIMENT_LABELS: Record<Accompaniment, string> = { arpeggio: '分解和弦', strum: '刷奏' };
 export const POSITION_LABELS: Record<PositionId, string> = {
   open: '開放',
@@ -23,7 +23,7 @@ export const MELODY_GOAL_LABELS: Record<MelodyGoal, string> = {
   alternatePicking: '交替撥弦',
   legato: '圓滑音',
 };
-export const LIKENESS_LABELS: Record<Likeness, string> = { rhythm: '只參考節奏', contour: '節奏加旋律走向' };
+export const LIKENESS_LABELS: Record<Likeness, string> = { rhythm: '只參考節奏', contour: '節奏加旋律走向', melody: '保留旋律' };
 export const PART_LABELS: Record<Part, string> = {
   melody: '旋律',
   chords: '和弦',

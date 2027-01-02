@@ -4,7 +4,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['dist', 'public', 'playwright-report', 'test-results', '.arch-fixture-*']),
+  globalIgnores(['dist', 'public', 'playwright-report', 'test-results', '.arch-fixture-*', '.agents/**/scripts']),
   js.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],

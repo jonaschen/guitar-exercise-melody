@@ -1,21 +1,20 @@
-import { POSITION_FRETS, type Exercise, type ExerciseRequest, type MelodyEvent, type PositionId } from '../domain/exercise';
+import type { Exercise, ExerciseRequest, MelodyEvent } from '../domain/exercise';
 import { findViolations } from '../domain/exerciseRules';
 import type { MidiPitch } from '../domain/fretboard';
 import { chordTones } from '../domain/harmony';
 import { barsOf, isComplete, semitonesOf, type Phrase, type PhraseNote } from '../domain/phrase';
 import { durationOf, inSequence, TICKS_PER_QUARTER } from '../domain/time';
 import { accompany } from './backing';
-import { harmonyFor } from './chordGoals';
-import { solveFingering } from './fingeringSolver';
-import { GENERATOR_VERSION, toMelody, type GenerationResult } from './generateExercise';
+import { shapesFor } from './baseHarmony';
+import { harmonyFor, type ChordGoals } from './chordGoals';
+import type { GenerationResult } from './generateExercise';
+import type { GenreProfile } from './genreProfile';
 import { GENRES } from './genres';
 import { playableChords } from './harmonyGenerator';
+import { GENERATOR_VERSION, toMelody } from './melodyEvents';
+import { placements } from './neck';
 import type { ChordShape } from './openChords';
 import { feelFor, rhythmOf, tonicOf } from './phraseReference';
-
-/** 選定的把位彈不到時依序改試的八度與把位。 */
-const OCTAVES = [0, -12, 12];
-const POSITIONS = Object.keys(POSITION_FRETS) as PositionId[];
 
 /** 把使用者的段落變成可以練習的曲子：照原本的音，配上這個曲風的和弦與鼓。 */
 export function phraseExercise(phrase: Phrase, settings: Omit<ExerciseRequest, 'seed' | 'barCount'>): GenerationResult {
@@ -23,50 +22,46 @@ export function phraseExercise(phrase: Phrase, settings: Omit<ExerciseRequest, '
   if (!genre) return { ok: false, reason: '這個曲風尚未提供' };
   if (!isComplete(phrase.notes)) return { ok: false, reason: '段落的每一小節都要填滿' };
   const bars = barsOf(phrase.notes);
-  const chords = playableChords({ key: settings.key, ...harmonyFor(genre, settings) });
-  if (chords.length === 0) return { ok: false, reason: `${settings.key} 調沒有可用的和弦` };
-  const tonic = tonicOf(settings.key);
-  const pitches = bars.map((bar) => bar.map(({ pitch }) => pitch && tonic + semitonesOf(pitch)));
-  const harmony = harmonize(bars, pitches, chords);
-
   if (!genre.accompaniments[settings.accompaniment]) return { ok: false, reason: '這個曲風不能選這種伴奏' };
+  const tonic = tonicOf(settings.key);
+  const line = bars.map((bar) => bar.map(({ pitch }) => pitch && tonic + semitonesOf(pitch)));
+  const harmony = phrase.backing ? shapesFor(phrase.backing.chords, settings) : harmonize(bars, line, genre, settings);
+  if (!harmony) return { ok: false, reason: `${settings.key} 調沒有可用的和弦` };
   const backing = accompany(harmony, genre, settings.accompaniment);
 
-  for (const position of [settings.position, ...POSITIONS.filter((other) => other !== settings.position)]) {
-    for (const octave of OCTAVES) {
-      const moved = pitches.map((bar) => bar.map((pitch) => pitch === null ? null : pitch + octave));
-      const fingering = solveFingering(moved.flat().filter((pitch) => pitch !== null), POSITION_FRETS[position]);
-      if (!fingering) continue;
-      const upcoming = fingering.values();
-      const exercise: Exercise = {
-        request: { ...settings, position, barCount: bars.length, seed: 0 },
-        generatorVersion: GENERATOR_VERSION,
-        feel: feelFor(genre.feel, bars.flat().map(({ value }) => value)),
-        phraseName: phrase.name,
-        bars: backing.map((played, bar) => ({
-          melody: toMelody(rhythmOf(bars[bar]!), moved[bar]!, upcoming).map((event, index) => spelled(event, bars[bar]![index]!)),
-          ...played,
-        })),
-      };
-      if (findViolations(exercise).length === 0) return { ok: true, exercise };
-    }
+  for (const { position, pitches, fingering } of placements(line, settings.position)) {
+    const upcoming = fingering.values();
+    const exercise: Exercise = {
+      request: { ...settings, position, barCount: bars.length, seed: 0 },
+      generatorVersion: GENERATOR_VERSION,
+      feel: feelFor(genre.feel, bars.flat().map(({ value }) => value)),
+      phraseName: phrase.name,
+      bars: backing.map((played, bar) => ({
+        melody: toMelody(rhythmOf(bars[bar]!), pitches[bar]!, upcoming).map((event, index) => spelled(event, bars[bar]![index]!)),
+        ...played,
+      })),
+    };
+    if (findViolations(exercise).length === 0) return { ok: true, exercise };
   }
   return { ok: false, reason: '段落的音域太寬，沒有一個把位能全部彈到。請縮小最高與最低音的距離，或換一個調' };
 }
 
 /** 鋼琴黑鍵上的音才有升、降兩種寫法；其餘的音，例如 G 調的降 7（F），由調號決定。 */
 const BLACK_KEYS = [1, 3, 6, 8, 10];
-const spelled = (event: MelodyEvent, { pitch }: PhraseNote): MelodyEvent =>
+export const spelled = (event: MelodyEvent, { pitch }: PhraseNote): MelodyEvent =>
   event.kind === 'note' && pitch && pitch.alter !== 0 && BLACK_KEYS.includes(event.pitch % 12)
     ? { ...event, spelling: pitch.alter > 0 ? 'sharp' : 'flat' }
     : event;
 
-/** 每小節選涵蓋最多旋律音的和弦，第 1 拍的音加倍計算。整小節休止時沿用前一個和弦。 */
-function harmonize(
+/** 這個調沒有可用的和弦時是 null。每小節選涵蓋最多旋律音的和弦，第 1 拍的音加倍計算。整小節休止時沿用前一個和弦。 */
+export function harmonize(
   bars: readonly PhraseNote[][],
   pitches: readonly (MidiPitch | null)[][],
-  chords: readonly ChordShape[],
-): ChordShape[] {
+  genre: GenreProfile,
+  settings: ChordGoals & { key: string },
+): ChordShape[] | null {
+  const chords = playableChords({ key: settings.key, ...harmonyFor(genre, settings) });
+  if (chords.length === 0) return null;
   const chosen: ChordShape[] = [];
   bars.forEach((bar, index) => {
     const timed = inSequence(bar);
