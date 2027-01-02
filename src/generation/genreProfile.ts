@@ -1,4 +1,4 @@
-import type { ChordColor, DrumPiece, Feel, LevelId } from '../domain/exercise';
+import type { Accompaniment, ChordColor, DrumPiece, Feel, LevelId } from '../domain/exercise';
 import type { ChordQuality } from '../domain/harmony';
 import type { NoteValue, Tick } from '../domain/time';
 
@@ -28,6 +28,18 @@ export interface RhythmSet {
   ending: readonly RhythmPattern[];
 }
 
+/** 分解和弦的一下：最低音、換把低音（高一條弦），或第 1–3 弦。 */
+export type Pluck = 'bass' | 'altBass' | 1 | 2 | 3;
+
+/** 一小節的伴奏，和弦與鼓互相搭配。 */
+export interface BackingPattern {
+  /** 刷奏的時值；和 pluck 二選一 */
+  strum?: readonly NoteValue[];
+  /** 分解和弦，每一下是八分音符 */
+  pluck?: readonly Pluck[];
+  drums: readonly { pieces: readonly DrumPiece[]; value: NoteValue }[];
+}
+
 /** 一種曲風的資料，不含流程控制（設計規劃第 9 節）。欄位隨 Story 逐步加入。 */
 export interface GenreProfile {
   feel: Feel;
@@ -45,8 +57,6 @@ export interface GenreProfile {
   chordToneBeats: readonly Tick[];
   /** 各程度的節奏型 */
   rhythms: Record<LevelId, RhythmSet>;
-  /** 每小節和弦刷奏的時值 */
-  strum: readonly NoteValue[];
-  /** 每小節的鼓 */
-  drums: readonly { pieces: readonly DrumPiece[]; value: NoteValue }[];
+  /** 可以選的伴奏，第一個是預設 */
+  accompaniments: Partial<Record<Accompaniment, BackingPattern>>;
 }

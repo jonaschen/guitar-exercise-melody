@@ -19,7 +19,7 @@ function songsOf(genre: GenreId, level: LevelId, barCount: number): Exercise[] {
         Array.from({ length: 10 }, (_, seed) => {
           const request: ExerciseRequest = {
             genre, level, key, position, melodyGoal, barCount, seed, tempo: 80,
-            chordVoicing: chordVoicings[0]!, chordColor: chordColors[0]!,
+            chordVoicing: chordVoicings[0]!, accompaniment: 'strum', chordColor: chordColors[0]!,
           };
           const result = generateExercise(request);
           if (!result.ok) throw new Error(result.reason);

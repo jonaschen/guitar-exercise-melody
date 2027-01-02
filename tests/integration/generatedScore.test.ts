@@ -1,5 +1,6 @@
 import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
+import { endAtBarLines } from '../../src/adapters/alphatab/metronomeEvents';
 import { toAlphaTex, TRACK } from '../../src/adapters/alphatab/toAlphaTex';
 import type { Exercise, ExerciseRequest } from '../../src/domain/exercise';
 import { STRING_NUMBERS } from '../../src/domain/fretboard';
@@ -13,6 +14,7 @@ function generateWith(change: Partial<ExerciseRequest>): { exercise: Exercise } 
     tempo: 80,
     barCount: 4,
     chordVoicing: 'open',
+    accompaniment: 'strum',
     chordColor: 'triad',
     position: 'open',
     melodyGoal: 'none',
@@ -112,4 +114,62 @@ describe('產生的圓滑音交給 AlphaTab', () => {
       }
     },
   );
+});
+
+describe('分解和弦交給 AlphaTab', () => {
+  const songs = ['G', 'C'].flatMap((key) =>
+    [0, 1, 2].map((seed) => generateWith({ key, seed, accompaniment: 'arpeggio', chordColor: 'added' }).exercise),
+  );
+
+  it('每一下只撥指定的弦，和弦圖仍是整個按法', () => {
+    for (const exercise of songs) {
+      const { diagnostics, beatsOf, staffOf } = parse(exercise);
+      expect(diagnostics).toEqual([]);
+      const events = exercise.bars.flatMap((bar) => bar.chords);
+      expect(beatsOf(TRACK.chords).map((beat) => beat.notes.map((note) => 7 - note.string).sort())).toEqual(
+        events.map(({ strings, voicing }) => strings ?? STRING_NUMBERS.filter((string) => voicing[string] !== null)),
+      );
+      expect(new Map([...staffOf(TRACK.chords).chords!.values()].map(({ name, strings }) => [name, strings]))).toEqual(
+        new Map(events.map(({ symbol, voicing }) => [symbol, STRING_NUMBERS.map((string) => voicing[string] ?? -1)])),
+      );
+    }
+  });
+
+  it('撥完的音會延續，不在撥下一條弦時切斷', () => {
+    const { beatsOf } = parse(songs[0]!);
+    const [bass] = beatsOf(TRACK.chords)[0]!.notes;
+    expect(bass!.isLetRing).toBe(true);
+    // 延續到同一條弦再撥，或換和弦
+    expect(bass!.letRingDestination!.beat.absolutePlaybackStart).toBeGreaterThanOrEqual(1920);
+  });
+
+  it('播放時在小節線停住，不和下一個和弦混在一起；每個音仍有頭有尾', () => {
+    for (const exercise of songs) {
+      const importer = new alphaTab.importer.AlphaTexImporter();
+      importer.initFromString(toAlphaTex(exercise), new alphaTab.Settings());
+      const score = importer.readScore();
+      const midi = new alphaTab.midi.MidiFile();
+      const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(midi);
+      new alphaTab.midi.MidiFileGenerator(score, new alphaTab.Settings(), handler).generate();
+      const chordChannel = score.tracks[TRACK.chords]!.playbackInfo.primaryChannel;
+      const played = () => {
+        const open = new Map<number, number>();
+        const spans: [number, number][] = [];
+        for (const event of midi.tracks.flatMap(({ events }) => events)) {
+          if (!(event instanceof alphaTab.midi.NoteEvent) || event.channel !== chordChannel) continue;
+          if (event instanceof alphaTab.midi.NoteOnEvent) open.set(event.noteKey, event.tick);
+          else spans.push([open.get(event.noteKey)!, event.tick]);
+        }
+        return spans;
+      };
+      const crosses = ([start, end]: [number, number]) => Math.floor(start / 3840) !== Math.floor((end - 1) / 3840);
+      const before = played();
+      expect(before.some(crosses)).toBe(true);
+      endAtBarLines(midi);
+      const after = played();
+      expect(after).toHaveLength(before.length);
+      expect(after.filter(crosses)).toEqual([]);
+      expect(after.every(([start, end]) => end > start)).toBe(true);
+    }
+  });
 });

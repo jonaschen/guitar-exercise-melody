@@ -28,4 +28,7 @@ export const OPEN_CHORDS: readonly ChordShape[] = [
   { chord: { root: 'D', quality: 'major7' }, voicing: { 6: null, 5: null, 4: 0, 3: 2, 2: 2, 1: 2 } },
   { chord: { root: 'F', quality: 'major7' }, voicing: { 6: null, 5: null, 4: 3, 3: 2, 2: 1, 1: 0 } },
   { chord: { root: 'A', quality: 'major7' }, voicing: { 6: null, 5: 0, 4: 2, 3: 1, 2: 2, 1: 0 } },
+  { chord: { root: 'G', quality: 'add9' }, voicing: { 6: 3, 5: null, 4: 0, 3: 2, 2: 0, 1: 3 } },
+  { chord: { root: 'C', quality: 'add9' }, voicing: { 6: null, 5: 3, 4: 2, 3: 0, 2: 3, 1: 0 } },
+  { chord: { root: 'F', quality: 'add9' }, voicing: { 6: null, 5: null, 4: 3, 3: 2, 2: 1, 1: 3 } },
 ];

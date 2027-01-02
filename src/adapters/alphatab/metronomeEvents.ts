@@ -28,6 +28,27 @@ const lengthOf = ({ tick, accent }: Click): Tick =>
 
 const barOf = (tick: Tick) => Math.floor(tick / BAR_TICKS);
 
+/**
+ * 分解和弦的音會一直延續到同一條弦再撥，可能跨過小節線；這時左手已經換和弦，聲音應該停下來。
+ * 靜音的小節也才會真的安靜。提早 1 tick，才不會切掉同一個音高在下一小節的起音。
+ */
+export function endAtBarLines(midi: alphaMidi.MidiFile): void {
+  for (const { events } of midi.tracks) {
+    const sounding = new Map<string, Tick>();
+    for (const event of events) {
+      if (!(event instanceof alphaMidi.NoteEvent)) continue;
+      const key = `${event.channel}-${event.noteKey}`;
+      if (event instanceof alphaMidi.NoteOnEvent) {
+        sounding.set(key, event.tick);
+        continue;
+      }
+      const start = sounding.get(key);
+      if (start !== undefined) event.tick = Math.min(event.tick, (barOf(start) + 1) * BAR_TICKS - 1);
+    }
+    events.sort((a, b) => a.tick - b.tick);
+  }
+}
+
 /** 讓這幾小節（由 0 起算）的旋律、和弦與鼓都不響。只移除起音，曲長與游標不變。 */
 export function silenceBars(midi: alphaMidi.MidiFile, bars: readonly number[]): void {
   if (bars.length === 0) return;

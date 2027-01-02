@@ -32,11 +32,11 @@ describe('SettingsPanel', () => {
     expect(choices('調')).toEqual(['D', 'A', 'E']);
     expect(choices('長度')).toEqual(['12 小節']);
     submit();
-    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, genre: 'blues', key: 'D', tempo: 66, barCount: 12, chordColor: 'seventh' });
+    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, genre: 'blues', key: 'D', tempo: 66, barCount: 12, chordColor: 'seventh', accompaniment: 'strum' });
 
     fireEvent.click(screen.getByRole('radio', { name: '流行' }));
     submit();
-    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, key: 'D', tempo: 66, barCount: 4, chordColor: 'seventh' });
+    expect(onGenerate).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, key: 'D', tempo: 66, barCount: 4, chordColor: 'seventh', accompaniment: 'strum' });
   });
 
   it('速度只能在 60–90 BPM', () => {
@@ -71,7 +71,7 @@ describe('SettingsPanel', () => {
       ['第 7 把位（中階開始提供）', true],
     ]);
     expect(listed('旋律目標')).toEqual([['無', false], ['交替撥弦', false], ['圓滑音（中階開始提供）', true]]);
-    expect(listed('和弦色彩')).toEqual([['三和弦', false], ['七和弦', false]]);
+    expect(listed('和弦色彩')).toEqual([['三和弦', false], ['七和弦', false], ['加九和弦', false]]);
 
     fireEvent.click(screen.getByRole('radio', { name: '中階' }));
     expect(listed('把位')).toEqual([['開放', false], ['第 5 把位', false], ['第 7 把位', false]]);
@@ -121,7 +121,7 @@ describe('SettingsPanel', () => {
     it('換曲風時也適用；產生後提示消失', () => {
       const { submit } = setUp();
       fireEvent.click(screen.getByRole('radio', { name: '藍調' }));
-      expect(changes()).toEqual(['和弦色彩：三和弦 → 七和弦', '調：G → D', '長度：4 小節 → 12 小節']);
+      expect(changes()).toEqual(['和弦色彩：三和弦 → 七和弦', '伴奏：分解和弦 → 刷奏', '調：G → D', '長度：4 小節 → 12 小節']);
       submit();
       expect(notice().textContent).toBe('');
     });
@@ -131,7 +131,8 @@ describe('SettingsPanel', () => {
     const { onGenerate, submit } = setUp();
     const select = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name });
     const listed = (name: string) => [...select(name).options].map(({ text }) => text);
-    expect(listed('和弦色彩')).toEqual(['三和弦', '七和弦']);
+    expect(listed('和弦色彩')).toEqual(['三和弦', '七和弦', '加九和弦']);
+    expect(listed('伴奏')).toEqual(['分解和弦', '刷奏']);
     fireEvent.click(screen.getByRole('radio', { name: '中階' }));
     expect(listed('和弦按法')).toEqual(['開放', '封閉']);
     expect(listed('把位')).toEqual(['開放', '第 5 把位', '第 7 把位']);

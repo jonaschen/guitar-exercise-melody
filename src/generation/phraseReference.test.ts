@@ -8,7 +8,7 @@ import { generateExercise } from './generateExercise';
 import { optionsFor } from './options';
 
 const base: ExerciseRequest = {
-  genre: 'pop', level: 'beginner', key: 'G', tempo: 80, barCount: 8, chordVoicing: 'open', chordColor: 'triad', position: 'open', melodyGoal: 'none', seed: 5,
+  genre: 'pop', level: 'beginner', key: 'G', tempo: 80, barCount: 8, chordVoicing: 'open', accompaniment: 'strum', chordColor: 'triad', position: 'open', melodyGoal: 'none', seed: 5,
 };
 const value = (length: NoteValue['base'], extra: Partial<NoteValue> = {}): NoteValue => ({ base: length, dotted: false, triplet: false, ...extra });
 const note = (noteValue: NoteValue, degree: number | null): PhraseNote => ({
@@ -94,7 +94,7 @@ describe('參考使用者的段落產生新曲', () => {
           const options = optionsFor(genre, level);
           const request = {
             genre, level, seed, key: pick(options.keys, random), barCount: pick(options.barCounts, random), position: pick(options.positions, random),
-            chordVoicing: options.chordVoicings[0]!, chordColor: options.chordColors[0]!, melodyGoal: pick(options.melodyGoals, random),
+            chordVoicing: options.chordVoicings[0]!, accompaniment: pick(options.accompaniments, random), chordColor: options.chordColors[0]!, melodyGoal: pick(options.melodyGoals, random),
           };
           const likeness = seed % 2 ? 'contour' : 'rhythm';
           const result = generateExercise({ ...base, ...request, reference: { name: '', notes, likeness } });

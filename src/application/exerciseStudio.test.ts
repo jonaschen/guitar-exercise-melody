@@ -100,7 +100,7 @@ describe('withinOptions', () => {
       melodyGoal: 'none',
       key: 'G',
     });
-    expect(withinOptions({ ...barre, genre: 'jazz' })).toEqual({ ...barre, genre: 'jazz', chordColor: 'seventh' });
+    expect(withinOptions({ ...barre, genre: 'jazz' })).toEqual({ ...barre, genre: 'jazz', chordColor: 'seventh', accompaniment: 'strum' });
   });
 
   it('換回速度較慢的程度時，超出的速度改成最快的，其餘保留', () => {

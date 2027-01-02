@@ -27,10 +27,10 @@ test('顯示旋律的五線譜與簡譜、和弦的六線譜與和弦名稱', as
   for (const chord of ['G', 'D', 'Em', 'C']) {
     await expect(score(page).getByText(chord, { exact: true }).first()).toBeVisible();
   }
-  // 旋律有五線譜與簡譜，和弦只有六線譜；鼓軌不顯示
+  // 一共兩行；每行的旋律有五線譜與簡譜，和弦只有六線譜；鼓軌不顯示
   await expect(score(page).getByText('1 = G', { exact: true })).toBeVisible();
-  await expect(score(page).getByText(TREBLE_CLEF)).toHaveCount(1);
-  await expect(score(page).getByText(TAB_CLEF)).toHaveCount(1);
+  await expect(score(page).getByText(TREBLE_CLEF)).toHaveCount(2);
+  await expect(score(page).getByText(TAB_CLEF)).toHaveCount(2);
   await expect(score(page).getByText(PERCUSSION_CLEF)).toHaveCount(0);
 });
 
@@ -211,12 +211,12 @@ test('循環範圍在後面幾行時，停止後停在範圍的起點，不會�
   const first = await playThreeLines(page, 560);
   await page.getByRole('combobox', { name: '循環起點' }).selectOption('8');
   await page.getByRole('button', { name: '循環', exact: true }).click();
-  await expectLine(page, first, 2);
+  await expectLine(page, first, 3);
   await scrollSettled(page);
   await page.getByRole('button', { name: '停止' }).click();
   await expect(playButton(page)).toBeVisible();
   await scrollSettled(page);
-  await expectLine(page, first, 2);
+  await expectLine(page, first, 3);
   expect(await visibleShare(page)).toBeGreaterThan(0.99);
 });
 

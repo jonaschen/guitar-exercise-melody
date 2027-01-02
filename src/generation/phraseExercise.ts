@@ -4,9 +4,10 @@ import type { MidiPitch } from '../domain/fretboard';
 import { chordTones } from '../domain/harmony';
 import { barsOf, isComplete, semitonesOf, type Phrase, type PhraseNote } from '../domain/phrase';
 import { durationOf, inSequence, TICKS_PER_QUARTER } from '../domain/time';
+import { accompany } from './backing';
 import { harmonyFor } from './chordGoals';
 import { solveFingering } from './fingeringSolver';
-import { accompany, GENERATOR_VERSION, toMelody, type GenerationResult } from './generateExercise';
+import { GENERATOR_VERSION, toMelody, type GenerationResult } from './generateExercise';
 import { GENRES } from './genres';
 import { playableChords } from './harmonyGenerator';
 import type { ChordShape } from './openChords';
@@ -28,6 +29,9 @@ export function phraseExercise(phrase: Phrase, settings: Omit<ExerciseRequest, '
   const pitches = bars.map((bar) => bar.map(({ pitch }) => pitch && tonic + semitonesOf(pitch)));
   const harmony = harmonize(bars, pitches, chords);
 
+  if (!genre.accompaniments[settings.accompaniment]) return { ok: false, reason: '這個曲風不能選這種伴奏' };
+  const backing = accompany(harmony, genre, settings.accompaniment);
+
   for (const position of [settings.position, ...POSITIONS.filter((other) => other !== settings.position)]) {
     for (const octave of OCTAVES) {
       const moved = pitches.map((bar) => bar.map((pitch) => pitch === null ? null : pitch + octave));
@@ -39,9 +43,9 @@ export function phraseExercise(phrase: Phrase, settings: Omit<ExerciseRequest, '
         generatorVersion: GENERATOR_VERSION,
         feel: feelFor(genre.feel, bars.flat().map(({ value }) => value)),
         phraseName: phrase.name,
-        bars: harmony.map((shape, bar) => ({
+        bars: backing.map((played, bar) => ({
           melody: toMelody(rhythmOf(bars[bar]!), moved[bar]!, upcoming).map((event, index) => spelled(event, bars[bar]![index]!)),
-          ...accompany(shape, genre),
+          ...played,
         })),
       };
       if (findViolations(exercise).length === 0) return { ok: true, exercise };

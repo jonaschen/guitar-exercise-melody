@@ -46,15 +46,19 @@ export const jazz: GenreProfile = {
       ending: [[h, hr], [e, q, e, h], [t, t, t, q, h], [qd, e, h], [q, e, e, h]],
     },
   },
-  // 每拍刷一下，是搖擺樂團節奏吉他的基本伴奏
-  strum: [quarter, quarter, quarter, quarter],
-  // 搖擺鈸敲「1、2 &、3、4 &」，左腳在 2、4 踩鈸
-  drums: [
-    { pieces: ['ride'], value: quarter },
-    { pieces: ['ride', 'hihat'], value: eighth },
-    { pieces: ['ride'], value: eighth },
-    { pieces: ['ride'], value: quarter },
-    { pieces: ['ride', 'hihat'], value: eighth },
-    { pieces: ['ride'], value: eighth },
-  ],
+  accompaniments: {
+    strum: {
+      // 每拍刷一下，是搖擺樂團節奏吉他的基本伴奏
+      strum: [quarter, quarter, quarter, quarter],
+      // 搖擺鈸敲「1、2 &、3、4 &」，左腳在 2、4 踩鈸
+      drums: [
+        { pieces: ['ride'], value: quarter },
+        { pieces: ['ride', 'hihat'], value: eighth },
+        { pieces: ['ride'], value: eighth },
+        { pieces: ['ride'], value: quarter },
+        { pieces: ['ride', 'hihat'], value: eighth },
+        { pieces: ['ride'], value: eighth },
+      ],
+    },
+  },
 };

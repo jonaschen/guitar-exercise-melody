@@ -24,7 +24,7 @@ const withFirstBar = (change: (bar: Bar) => Partial<Bar>): Exercise => ({
     key: 'G',
     tempo: 80,
     barCount: 2,
-    chordVoicing: 'open',
+    chordVoicing: 'open', accompaniment: 'strum',
     chordColor: 'triad',
     position: 'open',
     melodyGoal: 'none',
@@ -57,6 +57,11 @@ describe('findViolations（設計規劃 4.3）', () => {
       '最低音不是根音',
       withFirstBar(({ chords }) => ({ chords: chords.map((c) => ({ ...c, voicing: { ...c.voicing, 6: null } })) })),
       'G',
+    ],
+    [
+      '分解和弦撥到沒有按的弦',
+      withFirstBar(({ chords }) => ({ chords: chords.map((c) => ({ ...c, voicing: { ...c.voicing, 5: null }, strings: [5] as const })) })),
+      '沒有按的弦',
     ],
   ])('%s', (_name, exercise, mentioned) => {
     const violations = findViolations(exercise);

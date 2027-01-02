@@ -61,7 +61,7 @@ test('播放中調整音量立即生效', async ({ page }) => {
 
 test('靜音旋律時，譜與游標不受影響', async ({ page }) => {
   const drawing = () => page.getByRole('region', { name: '樂譜' }).locator('svg').evaluateAll((parts) => parts.map((part) => part.outerHTML).join(''));
-  await expect(page.getByRole('region', { name: '樂譜' }).locator('svg')).toHaveCount(2); // 和弦圖與一行譜都畫完
+  await expect(page.getByRole('region', { name: '樂譜' }).locator('svg')).toHaveCount(3); // 和弦圖與兩行譜都畫完
   const before = await drawing();
   await page.getByRole('checkbox', { name: '旋律', exact: true }).uncheck();
   expect(await drawing()).toBe(before);

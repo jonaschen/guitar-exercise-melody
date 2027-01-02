@@ -9,7 +9,7 @@ import { phraseExercise } from './phraseExercise';
 import { tonicOf } from './phraseReference';
 
 const settings: Omit<ExerciseRequest, 'seed' | 'barCount'> = {
-  genre: 'pop', level: 'beginner', key: 'G', tempo: 80, chordVoicing: 'open', chordColor: 'triad', position: 'open', melodyGoal: 'none',
+  genre: 'pop', level: 'beginner', key: 'G', tempo: 80, chordVoicing: 'open', accompaniment: 'strum', chordColor: 'triad', position: 'open', melodyGoal: 'none',
 };
 const value = (base: NoteValue['base'], extra: Partial<NoteValue> = {}): NoteValue => ({ base, dotted: false, triplet: false, ...extra });
 /** 每小節寫成一串數字，都是四分音符；0 是休止，' 是高八度。 */

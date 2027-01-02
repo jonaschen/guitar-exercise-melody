@@ -3,7 +3,7 @@ import type { Part } from '../application/mixer';
 import type { CountStyle } from '../application/countGuide';
 import type { MetronomeMode } from '../application/practice';
 import { optionsFor, type ExerciseSettings } from '../application/exerciseStudio';
-import type { ChordColor, ChordVoicing, ExerciseRequest, GenreId, LevelId, Likeness, MelodyGoal, PositionId } from '../domain/exercise';
+import type { Accompaniment, ChordColor, ChordVoicing, ExerciseRequest, GenreId, LevelId, Likeness, MelodyGoal, PositionId } from '../domain/exercise';
 
 /** 旋律的譜面，由上到下。 */
 export const NOTATION_LABELS: Record<Notation, string> = { standard: '五線譜', numbered: '簡譜', tab: '六線譜' };
@@ -11,7 +11,8 @@ export const NOTATION_LABELS: Record<Notation, string> = { standard: '五線譜'
 export const GENRE_LABELS: Record<GenreId, string> = { pop: '流行', blues: '藍調', jazz: '爵士' };
 export const LEVEL_LABELS: Record<LevelId, string> = { beginner: '初階', intermediate: '中階' };
 export const CHORD_VOICING_LABELS: Record<ChordVoicing, string> = { open: '開放', barre: '封閉' };
-export const CHORD_COLOR_LABELS: Record<ChordColor, string> = { triad: '三和弦', seventh: '七和弦' };
+export const CHORD_COLOR_LABELS: Record<ChordColor, string> = { triad: '三和弦', seventh: '七和弦', added: '加九和弦' };
+export const ACCOMPANIMENT_LABELS: Record<Accompaniment, string> = { arpeggio: '分解和弦', strum: '刷奏' };
 export const POSITION_LABELS: Record<PositionId, string> = {
   open: '開放',
   fret5: '第 5 把位',
@@ -56,6 +57,7 @@ export const SETTING_LABELS: Record<
   level: { name: '程度', valueOf: ({ level }) => LEVEL_LABELS[level] },
   chordVoicing: { name: '和弦按法', valueOf: ({ chordVoicing }) => CHORD_VOICING_LABELS[chordVoicing] },
   chordColor: { name: '和弦色彩', valueOf: ({ chordColor }) => CHORD_COLOR_LABELS[chordColor] },
+  accompaniment: { name: '伴奏', valueOf: ({ accompaniment }) => ACCOMPANIMENT_LABELS[accompaniment] },
   position: { name: '把位', valueOf: ({ position }) => POSITION_LABELS[position] },
   melodyGoal: { name: '旋律目標', valueOf: ({ melodyGoal }) => MELODY_GOAL_LABELS[melodyGoal] },
   key: { name: '調', valueOf: ({ key }) => key },
@@ -72,13 +74,14 @@ export const describePhrase = (name: string, { genre, key, tempo, barCount }: Ex
  * 找回曲子要用相同的設定，所以按法、色彩、把位與旋律目標和預設不同時也要寫出來。
  */
 export function describeExercise(request: ExerciseRequest): string {
-  const { genre, level, chordVoicing, chordColor, position, melodyGoal, key, tempo, barCount, seed, reference } = request;
-  const { chordVoicings, chordColors, positions, melodyGoals } = optionsFor(genre, level);
+  const { genre, level, chordVoicing, chordColor, accompaniment, position, melodyGoal, key, tempo, barCount, seed, reference } = request;
+  const { chordVoicings, chordColors, accompaniments, positions, melodyGoals } = optionsFor(genre, level);
   return [
     GENRE_LABELS[genre],
     LEVEL_LABELS[level],
     ...(chordVoicing === chordVoicings[0] ? [] : [`${CHORD_VOICING_LABELS[chordVoicing]}和弦`]),
     ...(chordColor === chordColors[0] ? [] : [CHORD_COLOR_LABELS[chordColor]]),
+    ...(accompaniment === accompaniments[0] ? [] : [ACCOMPANIMENT_LABELS[accompaniment]]),
     ...(position === positions[0] ? [] : [POSITION_LABELS[position]]),
     ...(melodyGoal === melodyGoals[0] ? [] : [MELODY_GOAL_LABELS[melodyGoal]]),
     keyLabel(genre, key),

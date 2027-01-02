@@ -43,14 +43,18 @@ export const blues: GenreProfile = {
       ending: [[h, hr], [q, q, hr], [t, t, t, q, hr], [e, q, e, hr], [t, t, t, q, h]],
     },
   },
-  strum: [quarter, quarter, quarter, quarter],
-  // 搖擺鈸敲「1、2 &、3、4 &」
-  drums: [
-    { pieces: ['kick', 'ride'], value: quarter },
-    { pieces: ['snare', 'ride'], value: eighth },
-    { pieces: ['ride'], value: eighth },
-    { pieces: ['kick', 'ride'], value: quarter },
-    { pieces: ['snare', 'ride'], value: eighth },
-    { pieces: ['ride'], value: eighth },
-  ],
+  accompaniments: {
+    strum: {
+      strum: [quarter, quarter, quarter, quarter],
+      // 搖擺鈸敲「1、2 &、3、4 &」
+      drums: [
+        { pieces: ['kick', 'ride'], value: quarter },
+        { pieces: ['snare', 'ride'], value: eighth },
+        { pieces: ['ride'], value: eighth },
+        { pieces: ['kick', 'ride'], value: quarter },
+        { pieces: ['snare', 'ride'], value: eighth },
+        { pieces: ['ride'], value: eighth },
+      ],
+    },
+  },
 };

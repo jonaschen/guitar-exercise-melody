@@ -57,7 +57,7 @@ describe('簡譜', () => {
     for (const position of options.positions) {
       const result = generateExercise({
         genre, level, key, position, seed: 3, tempo: 80, barCount: options.barCounts.at(-1)!, melodyGoal: 'none',
-        chordVoicing: options.chordVoicings[0]!, chordColor: options.chordColors[0]!,
+        chordVoicing: options.chordVoicings[0]!, accompaniment: 'strum', chordColor: options.chordColors[0]!,
       });
       if (!result.ok) throw new Error(result.reason);
       const svg = drawNumbered(result.exercise);
@@ -74,7 +74,7 @@ describe('簡譜', () => {
     const notes = [...pitches.map((pitch) => ({ value, pitch })), ...Array(5).fill({ value, pitch: null }) as PhraseNote[]];
     const result = phraseExercise({ id: 1, name: '', notes }, {
       genre: key === 'C' ? 'jazz' : key === 'E' ? 'blues' : 'pop', level: 'beginner', key, position: 'open', tempo: 80,
-      chordVoicing: 'open', chordColor: key === 'C' || key === 'E' ? 'seventh' : 'triad', melodyGoal: 'none',
+      chordVoicing: 'open', accompaniment: 'strum', chordColor: key === 'C' || key === 'E' ? 'seventh' : 'triad', melodyGoal: 'none',
     });
     if (!result.ok) throw new Error(result.reason);
     const svg = drawNumbered(result.exercise);

@@ -49,7 +49,7 @@ export const sampleExercise: Exercise = {
     key: 'G',
     tempo: 80,
     barCount: 4,
-    chordVoicing: 'open',
+    chordVoicing: 'open', accompaniment: 'strum',
     chordColor: 'triad',
     position: 'open',
     melodyGoal: 'none',
