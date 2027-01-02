@@ -2,12 +2,15 @@ import type { Exercise, ExerciseRequest, PhraseReference } from '../domain/exerc
 import { barsOf, semitonesOf, type PhraseNote, type PhrasePitch } from '../domain/phrase';
 import { pick, type Random } from '../domain/random';
 import { durationOf, inSequence, TICKS_PER_QUARTER, type NoteValue } from '../domain/time';
+import { majorScale, type DegreeChord, type ScaleDegree } from '../domain/harmony';
 import { accompany } from './backing';
 import { shapesFor } from './baseHarmony';
+import { harmonyFor } from './chordGoals';
 import type { GenreProfile } from './genreProfile';
 import { articulated, GENERATOR_VERSION, toMelody } from './melodyEvents';
 import { MELODY_GOALS } from './melodyGoals';
-import { placements } from './neck';
+import { placements, type Placement } from './neck';
+import type { ChordShape } from './openChords';
 import { harmonize, spelled } from './phraseExercise';
 import { feelFor, rhythmOf, tonicOf } from './phraseReference';
 
@@ -31,22 +34,32 @@ export function composeVariation(
   const bars = level === 'beginner' ? written.map(simplify) : written;
   const isSimple = written.map((bar) => JSON.stringify(simplify(bar)) === JSON.stringify(bar));
   const needsMore = level !== 'beginner' && isSimple.filter(Boolean).length > written.length / 2;
-  // 一定用原本的最後一小節收尾，長度不是整數倍時也聽得出結束
-  const sources = Array.from({ length: barCount }, (_, bar) => (bar === barCount - 1 ? bars.length - 1 : bar % bars.length));
-  const song = sources.map((source, bar) => {
-    const isVaried = bar >= bars.length || (needsMore && isSimple[source]!);
-    const next = bars[sources[bar + 1] ?? -1]?.[0]?.pitch ?? null;
-    return isVaried && bar < barCount - 1 ? embellish(bars[source]!, next, random) : bars[source]!;
-  });
-
   const tonic = tonicOf(key);
-  const line = song.map((bar) => bar.map(({ pitch }) => pitch && tonic + semitonesOf(pitch)));
-  const [place] = placements(line, request.position);
-  if (!place) return null;
-  const chords = reference.chords
-    ? shapesFor(sources.map((source) => reference.chords![source]!), request)
-    : harmonize(song, line, genre, request);
+  const toLine = (notes: readonly (readonly PhraseNote[])[]) =>
+    notes.map((bar) => bar.map(({ pitch }) => pitch && tonic + semitonesOf(pitch)));
+  const chords = reference.chords ?? toDegrees(harmonize(written, toLine(written), genre, request), key);
   if (!chords) return null;
+
+  const simple = repeated(bars, chords, barCount);
+  const { bridge } = harmonyFor(genre, request);
+  const plans = barCount === WITH_BRIDGE && SECTION % bars.length === 0 && bridge ? [insertBridge(simple, bridge), simple] : [simple];
+  for (const plan of plans) {
+    const song = plan.map(({ notes, source }, bar) => {
+      const isVaried = bar >= bars.length || (needsMore && isSimple[source]!);
+      const next = plan[bar + 1]?.notes[0]?.pitch ?? null;
+      return isVaried && bar < barCount - 1 ? embellish(notes, next, random) : notes;
+    });
+    const [place] = placements(toLine(song), request.position);
+    if (!place) continue; // B 段讓音域變寬而彈不到時，改成不換段
+    return perform(request, genre, random, song, place, shapesFor(plan.map(({ chord }) => chord), request));
+  }
+  return null;
+}
+
+/** 把排好的音、把位與和弦變成曲子。 */
+function perform(
+  request: ExerciseRequest, genre: GenreProfile, random: Random, song: PhraseNote[][], place: Placement, chords: ChordShape[],
+): Exercise {
   const upcoming = place.fingering.values();
   const play = articulated(MELODY_GOALS[request.melodyGoal].articulate, random);
   return {
@@ -61,6 +74,59 @@ export function composeVariation(
     })),
   };
 }
+
+/** 每段幾小節、幾小節的曲子才換段。 */
+const SECTION = 8;
+const WITH_BRIDGE = 4 * SECTION;
+/** B 段每小節取自主題的哪一小節：動機連續出現，第 4、8 小節用句尾。 */
+const BRIDGE_SOURCES = [0, 1, 0, 3, 4, 5, 4, 3];
+
+/** 一小節取自段落的哪一小節、有哪些音與和弦。 */
+interface VariedBar {
+  source: number;
+  notes: PhraseNote[];
+  chord: DegreeChord;
+}
+
+/** 依序重複段落。一定用原本的最後一小節收尾，長度不是整數倍時也聽得出結束。 */
+function repeated(bars: readonly PhraseNote[][], chords: readonly DegreeChord[], barCount: number): VariedBar[] {
+  return Array.from({ length: barCount }, (_, bar) => {
+    const source = bar === barCount - 1 ? bars.length - 1 : bar % bars.length;
+    return { source, notes: bars[source]!, chord: chords[source]! };
+  });
+}
+
+/**
+ * A A B A 的 B 段：用主題的動機做模進，隨新的和弦整小節上下移動。
+ * 在音階上移動的級數和和弦相同，所以原本的和弦音移動後仍是和弦音。
+ */
+function insertBridge(plan: readonly VariedBar[], progression: readonly DegreeChord[]): VariedBar[] {
+  const steps = plan.flatMap(({ notes }) => stepsOf(notes));
+  const [lowest, highest] = [Math.min(...steps), Math.max(...steps)];
+  const result = [...plan];
+  for (const [index, place] of BRIDGE_SOURCES.entries()) {
+    const from = plan[place]!;
+    const chord = progression[index % progression.length]!;
+    const up = (chord.degree - from.chord.degree + 7) % 7;
+    const previous = stepsOf(result[2 * SECTION + index - 1]!.notes).at(-1);
+    const range = stepsOf(from.notes);
+    /** 先求不超出主題的音域，再求和前一個音接得近 */
+    const cost = (move: number) => {
+      const outside = range.reduce((sum, step) => sum + Math.max(0, lowest - step - move, step + move - highest), 0);
+      return outside * 10 + Math.abs((range[0] ?? 0) + move - (previous ?? range[0] ?? 0));
+    };
+    const move = cost(up - 7) < cost(up) ? up - 7 : up;
+    result[2 * SECTION + index] = { source: from.source, notes: move === 0 ? from.notes : shifted(from.notes, move), chord };
+  }
+  return result;
+}
+
+const stepsOf = (notes: readonly PhraseNote[]) => notes.flatMap(({ pitch }) => (pitch ? [stepOf(pitch)] : []));
+const shifted = (notes: readonly PhraseNote[], move: number): PhraseNote[] =>
+  notes.map(({ value, pitch }) => ({ value, pitch: pitch && toPitch(stepOf(pitch) + move) }));
+
+const toDegrees = (shapes: readonly ChordShape[] | null, key: string): DegreeChord[] | null =>
+  shapes?.map(({ chord: { root, quality } }) => ({ degree: (majorScale(key).indexOf(root) + 1) as ScaleDegree, quality })) ?? null;
 
 const isPlain = ({ value }: PhraseNote, base: NoteValue['base']) =>
   value.base === base && !value.dotted && !value.triplet;

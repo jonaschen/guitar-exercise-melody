@@ -22,7 +22,7 @@ describe('SettingsPanel', () => {
     expect(choices('曲風')).toEqual(['流行', '藍調', '爵士']);
     expect(choices('程度')).toEqual(['初階', '中階']);
     expect(choices('調')).toEqual(['G', 'D', 'A']);
-    expect(choices('長度')).toEqual(['4 小節', '8 小節', '16 小節']);
+    expect(choices('長度')).toEqual(['4 小節', '8 小節', '16 小節', '32 小節']);
   });
 
   it('換曲風時，調與長度換成該曲風可選的；仍可選的設定保留', () => {

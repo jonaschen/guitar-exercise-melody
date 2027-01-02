@@ -23,6 +23,8 @@ import { generateRhythm } from './rhythmGenerator';
 
 /** 長的曲子條件多，一次成功的機會約三分之一；每次不到 1 毫秒，所以多試幾次 */
 const MAX_ATTEMPTS = 100;
+/** 參考的段落節奏特別時，最高點不一定排得進去；試完之後放寬這一項，再試這麼多次 */
+const RELAXED_ATTEMPTS = 100;
 
 export type GenerationResult = { ok: true; exercise: Exercise } | { ok: false; reason: string };
 
@@ -39,17 +41,18 @@ export function generateExercise(request: ExerciseRequest): GenerationResult {
   const { isPractised } = MELODY_GOALS[request.melodyGoal];
   /** 參考的段落可能沒有短音，練不到旋律目標；這時照段落的節奏，不強求目標 */
   let fallback: Exercise | null = null;
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+  const attempts = MAX_ATTEMPTS + (request.reference ? RELAXED_ATTEMPTS : 0);
+  for (let attempt = 0; attempt < attempts && !(fallback && attempt >= MAX_ATTEMPTS); attempt++) {
     const exercise = request.reference?.likeness === 'melody'
       ? composeVariation({ ...request, reference: request.reference }, genre, random)
-      : compose(request, genre, limits, random);
+      : compose(request, genre, limits, random, attempt < MAX_ATTEMPTS);
     if (!exercise || findViolations(exercise).length > 0) continue;
     if (isPractised(exercise.bars)) return { ok: true, exercise };
     if (request.reference) fallback ??= exercise;
   }
   if (fallback) return { ok: true, exercise: fallback };
   const { min, max } = POSITION_FRETS[request.position];
-  return failure(`在第 ${min}–${max} 格內試了 ${MAX_ATTEMPTS} 次仍找不到合適的旋律，請換一首或改用其他把位`);
+  return failure(`在第 ${min}–${max} 格內試了 ${attempts} 次仍找不到合適的旋律，請換一首或改用其他把位`);
 }
 
 const failure = (reason: string): GenerationResult => ({ ok: false, reason });
@@ -83,11 +86,13 @@ function compose(
   genre: GenreProfile,
   { maxLeap }: LevelLimits,
   random: Random,
+  hasPeak: boolean,
 ): Exercise | null {
   const { key, barCount, reference } = request;
   const frets = POSITION_FRETS[request.position];
   const arranged = reference && arrange(reference, key, PHRASE_FORMS[barCount]!);
-  const form = arranged?.form ?? PHRASE_FORMS[barCount]!;
+  const planned = arranged?.form ?? PHRASE_FORMS[barCount]!;
+  const form = hasPeak ? planned : planned.map((plan) => ({ ...plan, isPeak: false }));
   const harmony = generateHarmony({ key, form, ...harmonyFor(genre, request) }, random);
   const { rhythmsFrom, moveWeight, articulate } = MELODY_GOALS[request.melodyGoal];
   const rhythm = arranged?.rhythm ?? generateRhythm(form, rhythmsFrom(genre.rhythms[request.level]), random);

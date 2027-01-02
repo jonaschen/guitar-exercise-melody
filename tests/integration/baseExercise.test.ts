@@ -90,6 +90,43 @@ describe('由基底產生練習曲', () => {
     expect(symbols(generate(long, { barCount: 4, key: 'G' }))).toEqual(['C', 'C', 'C', 'G']);
   });
 
+  it('32 小節是 AABA：第三個 8 小節用同樣的動機換和弦，停在第五級再回到主題', () => {
+    for (const { name, notes, backing } of [rich, easy]) {
+      const songs = [1, 2, 3, 4].map((seed) => generate({ name, notes, backing }, { barCount: 32, seed, chordColor: 'triad' }));
+      for (const song of songs) {
+        const chords = symbols(song);
+        const theme = Array.from({ length: 8 }, (_, bar) => chords[bar]);
+        expect(chords.slice(8, 16)).toEqual(theme);
+        expect(chords.slice(16, 24)).toEqual(['C', 'G', 'C', 'D', 'C', 'G', 'C', 'D']);
+        expect(chords.slice(24)).toEqual(theme);
+        const line = pitches(song);
+        expect(line.slice(16, 20)).not.toEqual(line.slice(0, 4));
+        expect(line[24]![0]).toBe(line[0]![0]);
+        expect(line[31]).toEqual(line[3]);
+        // 整段的每個音仍在大調音階上，音域不比主題寬太多
+        for (const pitch of line.flat()) if (pitch !== null) expect([7, 9, 11, 0, 2, 4, 6]).toContain(pitch % 12);
+        const range = (bars: (number | null)[][]) => bars.flat().filter((pitch) => pitch !== null);
+        expect(Math.max(...range(line.slice(16, 24)))).toBeLessThanOrEqual(Math.max(...range(line.slice(0, 8))) + 5);
+      }
+    }
+  });
+
+  it('B 段跟著和弦整小節移動：主題的和弦音，移動後仍是和弦音', () => {
+    const song = generate(easy, { barCount: 32, chordColor: 'triad', level: 'beginner' });
+    const onBeats = song.bars[16]!.melody.filter(({ start }) => start % 960 === 0);
+    expect(onBeats.map((event) => event.kind === 'note' && event.pitch % 12)).toEqual([0, 4, 7, 7]); // 1 3 5 5 在 C 和弦上
+  });
+
+  it('基底已有 16 小節時自己就有段落，32 小節是完整唱兩次', () => {
+    const whole = baseOf([...Array<[string, string]>(15).fill(['C', '4:1']), ['G', '1:1']]);
+    expect(symbols(generate(whole, { barCount: 32 })).map((symbol) => symbol === 'G')).toEqual(Array.from({ length: 32 }, (_, bar) => bar % 16 === 15));
+  });
+
+  it('沒有指定和弦的段落也有 B 段', () => {
+    const song = generateExercise({ ...request, barCount: 32, chordColor: 'triad', reference: { name: 'x', notes: easy.notes, likeness: 'melody' } });
+    expect(song.ok && symbols(song.exercise).slice(16, 20)).toEqual(['C', 'G', 'C', 'D']);
+  });
+
   it('和弦色彩：三和弦簡化，七和弦加七音；刻意寫的屬七保留', () => {
     const written = baseOf([['Gadd9', '1:1'], ['A7', '2:1'], ['Cmaj7', '1:1'], ['D', '2:1']]);
     expect(symbols(generate(written, { chordColor: 'triad' }))).toEqual(['G', 'A', 'C', 'D']);

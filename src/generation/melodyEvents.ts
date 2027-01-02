@@ -5,7 +5,7 @@ import { inSequence } from '../domain/time';
 import type { RhythmPattern } from './genreProfile';
 
 /** 產生規則改變、同一個 seed 會得到不同曲子時遞增。 */
-export const GENERATOR_VERSION = '7';
+export const GENERATOR_VERSION = '8';
 
 /** 依時值與音高排成旋律，休止是 null；弦格依序取用。 */
 export const toMelody = (
