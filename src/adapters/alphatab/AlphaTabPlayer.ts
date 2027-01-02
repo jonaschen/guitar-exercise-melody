@@ -18,6 +18,7 @@ import {
   type PlaybackPlanner,
   type PracticeFeel,
 } from '../../application/practice';
+import type { Theme, Themed } from '../../application/theme';
 import type { Exercise } from '../../domain/exercise';
 import type { CountLabel, PlaybackPlan } from '../../domain/playback';
 import type { Tick } from '../../domain/time';
@@ -28,6 +29,7 @@ import { countableStart, replaceClicks, silenceBars } from './metronomeEvents';
 import { PART_GAIN } from './partGain';
 import { beatStarts, inFirstRound, isSamePlan, roundAt, samePlace, startAt, TimedAlphaTabApi } from './playbackTiming';
 import { PracticeCursor } from './PracticeCursor';
+import { applyColors } from './scoreColors';
 import { toAlphaTex, TRACK } from './toAlphaTex';
 
 /** 重新載入播放資料時記住的事，之後用來恢復。 */
@@ -40,7 +42,7 @@ interface Resume {
   pending: number;
 }
 
-export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer, PracticeFeel, PlaybackPosition, RoundCounter {
+export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer, PracticeFeel, PlaybackPosition, RoundCounter, Themed {
   readonly #api: TimedAlphaTabApi;
   readonly #scroller: LineScroller;
   readonly #cursor = new PracticeCursor();
@@ -156,6 +158,12 @@ export class AlphaTabPlayer implements ScoreView, NotationView, Transport, Mixer
     if (!this.#api.score) return;
     applyNotations(this.#api.score, shown);
     this.#api.render();
+  }
+
+  setTheme(theme: Theme): void {
+    applyColors(this.#api.settings, theme);
+    this.#api.updateSettings();
+    if (this.#api.score) this.#api.render();
   }
 
   play(): void {

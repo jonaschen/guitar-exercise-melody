@@ -57,7 +57,7 @@ export function SettingsPanel({ initial, phrases = [], onGenerate, onChange }: S
   useHotkeys({ n: generateNew, N: generateNew });
 
   return (
-    <div className="settings-panel">
+    <div className="settings-panel card">
       <form
         className="settings-form"
         aria-label="練習曲設定"

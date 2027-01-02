@@ -42,10 +42,10 @@ export function PlaybackBar({ transport, tempo, speed: ratio, onSpeedChange }: P
 
   return (
     <div className="playback-bar" role="group" aria-label="播放控制">
-      <button type="button" disabled={!isReady} onClick={togglePlayback}>
+      <button type="button" className={`primary ${isPlaying ? 'pause' : 'play'}`} disabled={!isReady} onClick={togglePlayback}>
         {isPlaying ? '暫停' : '播放'}
       </button>
-      <button type="button" disabled={!isReady} onClick={() => transport.stop()}>
+      <button type="button" className="stop" disabled={!isReady} onClick={() => transport.stop()}>
         停止
       </button>
       <div className="speed">

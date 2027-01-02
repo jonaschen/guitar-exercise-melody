@@ -7,6 +7,7 @@ import type { FeelGuide } from '../application/feelGuide';
 import type { Mixer } from '../application/mixer';
 import type { NotationView } from '../application/notation';
 import type { SpeedControl as Speed } from '../application/speedControl';
+import type { ThemeSwitch } from '../application/theme';
 import type { PhraseBook } from '../application/phraseBook';
 import type { PlaybackPosition, Transport } from '../application/ports';
 import { effectiveTempo } from '../application/practice';
@@ -24,6 +25,7 @@ import { ScorePanel } from './ScorePanel';
 import { SettingsPanel } from './SettingsPanel';
 import { SpeedTrainer } from './SpeedTrainer';
 import { SwingControl } from './SwingControl';
+import { ThemeControl } from './ThemeControl';
 import { ThirdPartyNotices } from './ThirdPartyNotices';
 
 interface AppProps {
@@ -37,9 +39,12 @@ interface AppProps {
   position: PlaybackPosition;
   phrases: PhraseBook;
   speed: Speed;
+  themes: ThemeSwitch;
 }
 
-export function App({ scoreSurface, studio, transport, mixer, feel, counting, notation, position, phrases, speed }: AppProps) {
+export function App({
+  scoreSurface, studio, transport, mixer, feel, counting, notation, position, phrases, speed, themes,
+}: AppProps) {
   const { exercise, problem } = useSyncExternalStore(
     (listener) => studio.onStateChange(listener),
     () => studio.getState(),
@@ -61,7 +66,13 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
   return (
     <>
       <main>
-        <h1>吉他練習曲產生器</h1>
+        <header className="page-header">
+          <div>
+            <h1>吉他練習曲產生器</h1>
+            {exercise && <h2>{titleOf(exercise)}</h2>}
+          </div>
+          <ThemeControl themes={themes} />
+        </header>
         <div className="workspace">
           <SettingsPanel
             initial={DEFAULT_SETTINGS}
@@ -71,16 +82,7 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
               settings.current = chosen;
             }}
           />
-          <div>
-            <div className="title-row">
-              {exercise && <h2>{titleOf(exercise)}</h2>}
-              <CountStyleControl onChange={(style) => counting.setStyle(style)} />
-              <NotationControl onChange={(shown) => notation.setNotations(shown)} />
-              <label className="toggle">
-                <input type="checkbox" checked={hasFretboard} onChange={(event) => setHasFretboard(event.target.checked)} />
-                指板
-              </label>
-            </div>
+          <div className="studio">
             <PhrasePanel book={phrases} onShow={(phrase) => studio.showPhrase(phrase, settings.current)} />
             {problem && <p role="alert">無法產生練習曲：{problem}</p>}
             <PlaybackBar
@@ -89,7 +91,7 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
               speed={speedState.speed}
               onSpeedChange={(ratio) => speed.setSpeed(ratio)}
             />
-            <div className="practice-row">
+            <div className="practice-row card">
               {exercise && (
                 <LoopControl
                   exercise={exercise}
@@ -114,9 +116,19 @@ export function App({ scoreSurface, studio, transport, mixer, feel, counting, no
                   onChange={(swing) => feel.setSwing(swing)}
                 />
               )}
+              <MixerPanel mixer={mixer} />
             </div>
-            <MixerPanel mixer={mixer} />
-            <ScorePanel surface={scoreSurface} />
+            <div className="score-card card">
+              <div className="score-options">
+                <CountStyleControl onChange={(style) => counting.setStyle(style)} />
+                <NotationControl onChange={(shown) => notation.setNotations(shown)} />
+                <label className="toggle">
+                  <input type="checkbox" checked={hasFretboard} onChange={(event) => setHasFretboard(event.target.checked)} />
+                  指板
+                </label>
+              </div>
+              <ScorePanel surface={scoreSurface} />
+            </div>
             {hasFretboard && exercise && <Fretboard exercise={exercise} position={position} />}
           </div>
         </div>

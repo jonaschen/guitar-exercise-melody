@@ -1,22 +1,23 @@
-/* AlphaTab 只提供游標與高亮的元素，顏色由使用的網站決定。 */
+/* AlphaTab 只提供游標與高亮的元素，顏色由使用的網站決定。變數定義在 ui/app.css。 */
 .at-cursor-bar {
-  background: rgb(255 200 0 / 18%);
+  background: var(--amber-soft);
 }
 
 .at-cursor-beat {
   width: 3px;
   /* 半透明，停住時才看得到底下的格數 */
-  background: rgb(11 95 255 / 45%);
+  background: var(--amber);
+  opacity: 0.6;
 }
 
 .at-highlight * {
-  fill: #0b5fff;
-  stroke: #0b5fff;
+  fill: var(--amber);
+  stroke: var(--amber);
 }
 
 /* 循環範圍 */
 .at-selection > * {
-  background: rgb(11 95 255 / 12%);
+  background: var(--sage-soft);
 }
 
 /* 自動捲動用的標記，見 LineScroller */

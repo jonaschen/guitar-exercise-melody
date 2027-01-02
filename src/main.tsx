@@ -2,11 +2,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AlphaTabPlayer } from './adapters/alphatab/AlphaTabPlayer';
 import { loadPhrases, savePhrases } from './adapters/browser/phraseStorage';
+import { pageTheme, themeStorage } from './adapters/browser/pageTheme';
 import { CountGuide } from './application/countGuide';
 import { FeelGuide } from './application/feelGuide';
 import { ExerciseStudio, MAX_SEED } from './application/exerciseStudio';
 import { PhraseBook } from './application/phraseBook';
 import { SpeedControl } from './application/speedControl';
+import { ThemeSwitch } from './application/theme';
 import { App } from './ui/App';
 
 const scoreSurface = document.createElement('div');
@@ -25,6 +27,7 @@ const studio = new ExerciseStudio(
   newSeed,
 );
 const phrases = new PhraseBook({ load: () => loadPhrases(), save: (all) => savePhrases(all) });
+const themes = new ThemeSwitch([pageTheme, player], themeStorage);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -39,6 +42,7 @@ createRoot(document.getElementById('root')!).render(
       position={player}
       phrases={phrases}
       speed={speed}
+      themes={themes}
     />
   </StrictMode>,
 );
