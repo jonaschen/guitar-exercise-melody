@@ -63,6 +63,8 @@ test('只用鍵盤就能改設定並產生', async ({ page }) => {
   await page.goto('/');
   const focused = page.locator(':focus');
   await page.keyboard.press('Tab');
+  await expect(focused).toHaveAccessibleName('日間配色');
+  await page.keyboard.press('Tab');
   await expect(focused).toHaveAccessibleName('流行');
   await page.keyboard.press('Tab');
   await expect(focused).toHaveAccessibleName('初階');

@@ -552,6 +552,8 @@ KickHit.4 SnareHit.4 KickHit.4 SnareHit.4 |
 
 左側是 `ExerciseRequest`，播放列是 `PracticeSettings`，和 3.2 的區分一致。藍調與爵士會在節拍器旁多出搖擺率控制項（滑桿與「自動」），直拍曲風不顯示。
 
+預設是深色，適合晚上練習，可換成淺色。顏色都是 `ui/app.css` 開頭的變數，依 `<html data-theme>` 切換。樂譜是 AlphaTab 畫的圖，不會跟著 CSS 換色，所以顏色另外寫在 `adapters/alphatab/scoreColors.ts`，兩邊要一起改。
+
 ### 8.2 行為
 
 - 開啟頁面就有一首預設練習曲，不會看到空白畫面。

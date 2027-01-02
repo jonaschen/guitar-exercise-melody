@@ -10,10 +10,10 @@ test('16 小節：整首都看得到，可以只循環 B 段', async ({ page }) 
   await page.getByRole('button', { name: '找回這首' }).click();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(/^流行・初階・G 大調・80 BPM・16 小節/);
   const surface = page.locator('.at-surface');
-  // 每行最左邊標出小節編號，最後一行由第 13 小節或之後開始
+  // 每行最左邊用強調色標出小節編號，最後一行由第 13 小節或之後開始
   await expect
     .poll(async () => {
-      const numbers = await surface.locator('text[fill="#C80000"]').allTextContents();
+      const numbers = await surface.locator('text[fill="#E5A95A" i]').allTextContents();
       return Math.max(0, ...numbers.map(Number));
     })
     .toBeGreaterThanOrEqual(13);
