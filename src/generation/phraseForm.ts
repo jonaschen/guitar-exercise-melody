@@ -20,6 +20,9 @@ const answer = (rhythm: string): BarPlan => ({ rhythm, ending: 'answer' });
 const inBridge = (plan: BarPlan): BarPlan => ({ ...plan, isBridge: true });
 const echo = (source: number, plan: BarPlan): BarPlan => ({ ...plan, echoes: source });
 
+/** 照唱 32 小節的 A 段，結尾另外安排。 */
+const THEME = [motif, question, motif, answer('c'), motif, question, { rhythm: 'd' }].map((plan, bar) => echo(bar, plan));
+
 /**
  * 各種長度的樂句安排。開頭 2 小節是整首的主題，之後重複、變化，再收尾。
  * 好記的關鍵是重複，所以有一半以上的小節直接來自主題。
@@ -42,5 +45,15 @@ export const PHRASE_FORMS: Readonly<Record<number, readonly BarPlan[]>> = {
     inBridge({ rhythm: 'd' }), inBridge({ rhythm: 'e', ending: 'question' }),
     inBridge({ ...echo(8, { rhythm: 'd' }), isRaised: true, isPeak: true }), inBridge({ rhythm: 'e', ending: 'question' }),
     echo(0, motif), echo(1, question), echo(2, motif), answer('f'),
+  ],
+  // 每段 8 小節的 A A B A：第一次 A 停在問句，第二次才說完
+  32: [
+    motif, question, echo(0, motif), answer('c'), echo(0, motif), echo(1, question), { rhythm: 'd' }, { rhythm: 'e', ending: 'question' },
+    ...THEME, answer('f'),
+    inBridge({ rhythm: 'g' }), inBridge({ rhythm: 'h', ending: 'question' }),
+    inBridge(echo(16, { rhythm: 'g' })), inBridge({ rhythm: 'h', ending: 'question' }),
+    inBridge(echo(16, { rhythm: 'g' })), inBridge(echo(17, { rhythm: 'h', ending: 'question' })),
+    inBridge({ ...echo(16, { rhythm: 'g' }), isRaised: true, isPeak: true }), inBridge({ rhythm: 'h', ending: 'question' }),
+    ...THEME, answer('i'),
   ],
 };

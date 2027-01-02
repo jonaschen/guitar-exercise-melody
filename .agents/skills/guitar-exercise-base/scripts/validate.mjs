@@ -499,7 +499,8 @@ var jazz = {
 	barCounts: [
 		4,
 		8,
-		16
+		16,
+		32
 	],
 	progressions: [[
 		ii,
@@ -779,7 +780,8 @@ var GENRES = {
 		barCounts: [
 			4,
 			8,
-			16
+			16,
+			32
 		],
 		progressions: [[
 			I,
@@ -2234,6 +2236,16 @@ var echo = (source, plan) => ({
 	...plan,
 	echoes: source
 });
+/** 照唱 32 小節的 A 段，結尾另外安排。 */
+var THEME = [
+	motif,
+	question,
+	motif,
+	answer("c"),
+	motif,
+	question,
+	{ rhythm: "d" }
+].map((plan, bar) => echo(bar, plan));
 /**
 * 各種長度的樂句安排。開頭 2 小節是整首的主題，之後重複、變化，再收尾。
 * 好記的關鍵是重複，所以有一半以上的小節直接來自主題。
@@ -2306,6 +2318,47 @@ var PHRASE_FORMS = {
 		echo(1, question),
 		echo(2, motif),
 		answer("f")
+	],
+	32: [
+		motif,
+		question,
+		echo(0, motif),
+		answer("c"),
+		echo(0, motif),
+		echo(1, question),
+		{ rhythm: "d" },
+		{
+			rhythm: "e",
+			ending: "question"
+		},
+		...THEME,
+		answer("f"),
+		inBridge({ rhythm: "g" }),
+		inBridge({
+			rhythm: "h",
+			ending: "question"
+		}),
+		inBridge(echo(16, { rhythm: "g" })),
+		inBridge({
+			rhythm: "h",
+			ending: "question"
+		}),
+		inBridge(echo(16, { rhythm: "g" })),
+		inBridge(echo(17, {
+			rhythm: "h",
+			ending: "question"
+		})),
+		inBridge({
+			...echo(16, { rhythm: "g" }),
+			isRaised: true,
+			isPeak: true
+		}),
+		inBridge({
+			rhythm: "h",
+			ending: "question"
+		}),
+		...THEME,
+		answer("i")
 	]
 };
 // src/generation/phraseReference.ts
@@ -2449,18 +2502,27 @@ function composeVariation(request, genre, random) {
 	const bars = level === "beginner" ? written.map(simplify) : written;
 	const isSimple = written.map((bar) => JSON.stringify(simplify(bar)) === JSON.stringify(bar));
 	const needsMore = level !== "beginner" && isSimple.filter(Boolean).length > written.length / 2;
-	const sources = Array.from({ length: barCount }, (_, bar) => bar === barCount - 1 ? bars.length - 1 : bar % bars.length);
-	const song = sources.map((source, bar) => {
-		const isVaried = bar >= bars.length || needsMore && isSimple[source];
-		const next = bars[sources[bar + 1] ?? -1]?.[0]?.pitch ?? null;
-		return isVaried && bar < barCount - 1 ? embellish(bars[source], next, random) : bars[source];
-	});
 	const tonic = tonicOf(key);
-	const line = song.map((bar) => bar.map(({ pitch }) => pitch && tonic + semitonesOf(pitch)));
-	const [place] = placements(line, request.position);
-	if (!place) return null;
-	const chords = reference.chords ? shapesFor(sources.map((source) => reference.chords[source]), request) : harmonize(song, line, genre, request);
+	const toLine = (notes) => notes.map((bar) => bar.map(({ pitch }) => pitch && tonic + semitonesOf(pitch)));
+	const chords = reference.chords ?? toDegrees(harmonize(written, toLine(written), genre, request), key);
 	if (!chords) return null;
+	const simple = repeated(bars, chords, barCount);
+	const { bridge } = harmonyFor(genre, request);
+	const plans = barCount === WITH_BRIDGE && SECTION % bars.length === 0 && bridge ? [insertBridge(simple, bridge), simple] : [simple];
+	for (const plan of plans) {
+		const song = plan.map(({ notes, source }, bar) => {
+			const isVaried = bar >= bars.length || needsMore && isSimple[source];
+			const next = plan[bar + 1]?.notes[0]?.pitch ?? null;
+			return isVaried && bar < barCount - 1 ? embellish(notes, next, random) : notes;
+		});
+		const [place] = placements(toLine(song), request.position);
+		if (!place) continue;
+		return perform(request, genre, random, song, place, shapesFor(plan.map(({ chord }) => chord), request));
+	}
+	return null;
+}
+/** 把排好的音、把位與和弦變成曲子。 */
+function perform(request, genre, random, song, place, chords) {
 	const upcoming = place.fingering.values();
 	const play = articulated(MELODY_GOALS[request.melodyGoal].articulate, random);
 	return {
@@ -2468,7 +2530,7 @@ function composeVariation(request, genre, random) {
 			...request,
 			position: place.position
 		},
-		generatorVersion: "7",
+		generatorVersion: "8",
 		feel: feelFor(genre.feel, song.flat().map(({ value }) => value)),
 		bars: accompany(chords, genre, request.accompaniment).map((played, bar) => ({
 			melody: play(toMelody(rhythmOf(song[bar]), place.pitches[bar], upcoming).map((event, index) => spelled(event, song[bar][index]))),
@@ -2476,6 +2538,67 @@ function composeVariation(request, genre, random) {
 		}))
 	};
 }
+/** 每段幾小節、幾小節的曲子才換段。 */
+var SECTION = 8;
+var WITH_BRIDGE = 32;
+/** B 段每小節取自主題的哪一小節：動機連續出現，第 4、8 小節用句尾。 */
+var BRIDGE_SOURCES = [
+	0,
+	1,
+	0,
+	3,
+	4,
+	5,
+	4,
+	3
+];
+/** 依序重複段落。一定用原本的最後一小節收尾，長度不是整數倍時也聽得出結束。 */
+function repeated(bars, chords, barCount) {
+	return Array.from({ length: barCount }, (_, bar) => {
+		const source = bar === barCount - 1 ? bars.length - 1 : bar % bars.length;
+		return {
+			source,
+			notes: bars[source],
+			chord: chords[source]
+		};
+	});
+}
+/**
+* A A B A 的 B 段：用主題的動機做模進，隨新的和弦整小節上下移動。
+* 在音階上移動的級數和和弦相同，所以原本的和弦音移動後仍是和弦音。
+*/
+function insertBridge(plan, progression) {
+	const steps = plan.flatMap(({ notes }) => stepsOf(notes));
+	const [lowest, highest] = [Math.min(...steps), Math.max(...steps)];
+	const result = [...plan];
+	for (const [index, place] of BRIDGE_SOURCES.entries()) {
+		const from = plan[place];
+		const chord = progression[index % progression.length];
+		const up = (chord.degree - from.chord.degree + 7) % 7;
+		const previous = stepsOf(result[16 + index - 1].notes).at(-1);
+		const range = stepsOf(from.notes);
+		/** 先求不超出主題的音域，再求和前一個音接得近 */
+		const cost = (move) => {
+			return range.reduce((sum, step) => sum + Math.max(0, lowest - step - move, step + move - highest), 0) * 10 + Math.abs((range[0] ?? 0) + move - (previous ?? range[0] ?? 0));
+		};
+		const move = cost(up - 7) < cost(up) ? up - 7 : up;
+		result[16 + index] = {
+			source: from.source,
+			notes: move === 0 ? from.notes : shifted(from.notes, move),
+			chord
+		};
+	}
+	return result;
+}
+var stepsOf = (notes) => notes.flatMap(({ pitch }) => pitch ? [stepOf(pitch)] : []);
+var shifted = (notes, move) => notes.map(({ value, pitch }) => ({
+	value,
+	pitch: pitch && toPitch(stepOf(pitch) + move)
+}));
+var toDegrees = (shapes, key) => shapes?.map(({ chord: { root, quality } }) => ({
+	degree: majorScale(key).indexOf(root) + 1,
+	quality
+})) ?? null;
 var isPlain = ({ value }, base) => value.base === base && !value.dotted && !value.triplet;
 var lengthOf = (notes) => notes.reduce((sum, { value }) => sum + durationOf(value), 0);
 /** 幾拍的音用哪個時值。 */
@@ -2581,6 +2704,8 @@ function generateRhythm(form, { phrase, ending }, random) {
 // src/generation/generateExercise.ts
 /** 長的曲子條件多，一次成功的機會約三分之一；每次不到 1 毫秒，所以多試幾次 */
 var MAX_ATTEMPTS = 100;
+/** 參考的段落節奏特別時，最高點不一定排得進去；試完之後放寬這一項，再試這麼多次 */
+var RELAXED_ATTEMPTS = 100;
 /** 由設定產生一首曲子（設計規劃 5.1）。不合格的曲子不會回傳，只說明原因。 */
 function generateExercise(request) {
 	const genre = GENRES[request.genre];
@@ -2593,11 +2718,12 @@ function generateExercise(request) {
 	const { isPractised } = MELODY_GOALS[request.melodyGoal];
 	/** 參考的段落可能沒有短音，練不到旋律目標；這時照段落的節奏，不強求目標 */
 	let fallback = null;
-	for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+	const attempts = MAX_ATTEMPTS + (request.reference ? RELAXED_ATTEMPTS : 0);
+	for (let attempt = 0; attempt < attempts && !(fallback && attempt >= MAX_ATTEMPTS); attempt++) {
 		const exercise = request.reference?.likeness === "melody" ? composeVariation({
 			...request,
 			reference: request.reference
-		}, genre, random) : compose(request, genre, limits, random);
+		}, genre, random) : compose(request, genre, limits, random, attempt < MAX_ATTEMPTS);
 		if (!exercise || findViolations(exercise).length > 0) continue;
 		if (isPractised(exercise.bars)) return {
 			ok: true,
@@ -2610,7 +2736,7 @@ function generateExercise(request) {
 		exercise: fallback
 	};
 	const { min, max } = POSITION_FRETS[request.position];
-	return failure(`在第 ${min}–${max} 格內試了 ${MAX_ATTEMPTS} 次仍找不到合適的旋律，請換一首或改用其他把位`);
+	return failure(`在第 ${min}–${max} 格內試了 ${attempts} 次仍找不到合適的旋律，請換一首或改用其他把位`);
 }
 var failure = (reason) => ({
 	ok: false,
@@ -2639,11 +2765,15 @@ function hasPlayableProgression(request, genre) {
 		return false;
 	}
 }
-function compose(request, genre, { maxLeap }, random) {
+function compose(request, genre, { maxLeap }, random, hasPeak) {
 	const { key, barCount, reference } = request;
 	const frets = POSITION_FRETS[request.position];
 	const arranged = reference && arrange(reference, key, PHRASE_FORMS[barCount]);
-	const form = arranged?.form ?? PHRASE_FORMS[barCount];
+	const planned = arranged?.form ?? PHRASE_FORMS[barCount];
+	const form = hasPeak ? planned : planned.map((plan) => ({
+		...plan,
+		isPeak: false
+	}));
 	const harmony = generateHarmony({
 		key,
 		form,
@@ -2674,7 +2804,7 @@ function compose(request, genre, { maxLeap }, random) {
 	const backing = accompany(harmony, genre, request.accompaniment);
 	return {
 		request,
-		generatorVersion: "7",
+		generatorVersion: "8",
 		feel: feelFor(genre.feel, reference?.notes.map(({ value }) => value) ?? []),
 		bars: backing.map((played, bar) => ({
 			melody: play(toMelody(rhythm[bar], melody[bar], upcoming)),

@@ -12,16 +12,16 @@ describe('optionsFor', () => {
     expect(options.levels).toEqual(['beginner', 'intermediate']);
   });
 
-  it('流行、初階：調是 G、D、A，速度 60–90，4、8 或 16 小節', () => {
-    expect(options).toMatchObject({ keys: ['G', 'D', 'A'], tempo: { min: 60, max: 90 }, barCounts: [4, 8, 16] });
+  it('流行、初階：調是 G、D、A，速度 60–90，4、8、16 或 32 小節', () => {
+    expect(options).toMatchObject({ keys: ['G', 'D', 'A'], tempo: { min: 60, max: 90 }, barCounts: [4, 8, 16, 32] });
   });
 
   it('藍調、初階：調是 D、A、E，固定 12 小節', () => {
     expect(optionsFor('blues', 'beginner')).toMatchObject({ keys: ['D', 'A', 'E'], barCounts: [12] });
   });
 
-  it('爵士、初階：調是 C、G、D、A，4、8 或 16 小節', () => {
-    expect(optionsFor('jazz', 'beginner')).toMatchObject({ keys: ['C', 'G', 'D', 'A'], barCounts: [4, 8, 16] });
+  it('爵士、初階：調是 C、G、D、A，4、8、16 或 32 小節', () => {
+    expect(optionsFor('jazz', 'beginner')).toMatchObject({ keys: ['C', 'G', 'D', 'A'], barCounts: [4, 8, 16, 32] });
   });
 
   it('中階的速度是 60–140，調與長度和初階相同', () => {

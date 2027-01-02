@@ -347,7 +347,7 @@ describe('generateExercise：流行、初階', () => {
   it('保留原本的設定與產生器版本', () => {
     const exercise = generate({ seed: 12 });
     expect(exercise.request).toEqual({ ...REQUEST, seed: 12 });
-    expect(exercise.generatorVersion).toBe('7');
+    expect(exercise.generatorVersion).toBe('8');
   });
 });
 

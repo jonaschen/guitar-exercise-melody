@@ -8,7 +8,7 @@ const vi: DegreeChord = { degree: 6, quality: 'minor' };
 
 export const pop: GenreProfile = {
   feel: 'straight',
-  barCounts: [4, 8, 16],
+  barCounts: [4, 8, 16, 32],
   progressions: [
     [I, V, vi, IV],
     [I, IV, V, I],
