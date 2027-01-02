@@ -22,6 +22,17 @@ describe('PhraseBook', () => {
     expect(book.getState()).toEqual({ phrases: [added], isUnsaved: false });
   });
 
+  it('匯入基底：同名的基底直接取代，同名的段落不受影響；改音後保留和弦，改變長度就不再適用', () => {
+    const { book } = setUp([{ id: 1, name: '夜', notes }]);
+    const backing = { genre: 'pop', key: 'G', tempo: 70, accompaniment: 'strum', chords: [{ degree: 1, quality: 'major' }] } as const;
+    const added = book.import({ name: '夜', notes, backing });
+    expect(added.id).toBe(2);
+    expect(book.import({ name: '夜', notes, backing: { ...backing, tempo: 80 } }).id).toBe(2);
+    expect(book.getState().phrases.map(({ backing: each }) => each?.tempo)).toEqual([undefined, 80]);
+    expect(book.save('夜', notes, 2).backing?.tempo).toBe(80);
+    expect(book.save('夜', [...notes, ...notes], 2).backing).toBeUndefined();
+  });
+
   it('存不進瀏覽器時仍可使用，但要讓使用者知道', () => {
     const { book } = setUp([], false);
     book.save('主歌', notes);

@@ -1,14 +1,8 @@
 import type { Accompaniment, ChordColor, DrumPiece, Feel, LevelId } from '../domain/exercise';
-import type { ChordQuality } from '../domain/harmony';
+import type { DegreeChord } from '../domain/harmony';
 import type { NoteValue, Tick } from '../domain/time';
 
-export type ScaleDegree = 1 | 2 | 3 | 4 | 5 | 6 | 7;
-
-/** 以大調音階的第幾級表示和弦，與調無關。 */
-export interface DegreeChord {
-  degree: ScaleDegree;
-  quality: ChordQuality;
-}
+export type { DegreeChord } from '../domain/harmony';
 
 /** 每小節一個和弦。 */
 export type Progression = readonly DegreeChord[];

@@ -71,7 +71,7 @@ describe('SettingsPanel', () => {
       ['第 7 把位（中階開始提供）', true],
     ]);
     expect(listed('旋律目標')).toEqual([['無', false], ['交替撥弦', false], ['圓滑音（中階開始提供）', true]]);
-    expect(listed('和弦色彩')).toEqual([['三和弦', false], ['七和弦', false], ['加九和弦', false]]);
+    expect(listed('和弦色彩')).toEqual([['三和弦', false], ['七和弦', false], ['色彩和弦', false]]);
 
     fireEvent.click(screen.getByRole('radio', { name: '中階' }));
     expect(listed('把位')).toEqual([['開放', false], ['第 5 把位', false], ['第 7 把位', false]]);
@@ -131,7 +131,7 @@ describe('SettingsPanel', () => {
     const { onGenerate, submit } = setUp();
     const select = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name });
     const listed = (name: string) => [...select(name).options].map(({ text }) => text);
-    expect(listed('和弦色彩')).toEqual(['三和弦', '七和弦', '加九和弦']);
+    expect(listed('和弦色彩')).toEqual(['三和弦', '七和弦', '色彩和弦']);
     expect(listed('伴奏')).toEqual(['分解和弦', '刷奏']);
     fireEvent.click(screen.getByRole('radio', { name: '中階' }));
     expect(listed('和弦按法')).toEqual(['開放', '封閉']);
@@ -256,6 +256,26 @@ describe('SettingsPanel', () => {
       rerender(<SettingsPanel initial={DEFAULT_SETTINGS} phrases={[phrases[1]!]} onGenerate={onGenerate} />);
       submit();
       expect(onGenerate).toHaveBeenLastCalledWith(DEFAULT_SETTINGS);
+    });
+
+    it('選基底時換成它建議的設定並保留旋律；程度不變，之後仍可自己改', () => {
+      const onGenerate = vi.fn();
+      const base: Phrase = {
+        ...phrase(1, '藍調', 8),
+        backing: { genre: 'jazz', key: 'C', tempo: 120, accompaniment: 'strum', chords: Array.from({ length: 8 }, () => ({ degree: 1, quality: 'major7' })) },
+      };
+      render(<SettingsPanel initial={DEFAULT_SETTINGS} phrases={[base]} onGenerate={onGenerate} />);
+      const submit = () => fireEvent.click(screen.getByRole('button', { name: '產生練習曲' }));
+      choosePhrase('藍調');
+      submit();
+      const settings = { ...DEFAULT_SETTINGS, genre: 'jazz', key: 'C', tempo: 90, accompaniment: 'strum', chordColor: 'seventh', barCount: 8 };
+      const reference = { name: '藍調', notes: base.notes, likeness: 'melody', chords: base.backing!.chords };
+      expect(onGenerate).toHaveBeenLastCalledWith({ ...settings, reference });
+      fireEvent.click(screen.getByRole('radio', { name: '4 小節' }));
+      fireEvent.click(screen.getByRole('radio', { name: '中階' }));
+      expect(screen.getByText(/只用到段落的前 3 小節，再接原本的結尾/)).toBeTruthy();
+      submit();
+      expect(onGenerate).toHaveBeenLastCalledWith({ ...settings, level: 'intermediate', barCount: 4, reference });
     });
   });
 });

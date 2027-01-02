@@ -1,4 +1,4 @@
-import { type Phrase, type PhraseNote } from '../domain/phrase';
+import { barsOf, type Phrase, type PhraseNote } from '../domain/phrase';
 import type { Unsubscribe } from './ports';
 
 export { barsOf, isComplete, lengthOf, MAX_PHRASE_BARS, obstacleTo, withRests } from '../domain/phrase';
@@ -31,9 +31,20 @@ export class PhraseBook {
   save(name: string, notes: readonly PhraseNote[], id?: number): Phrase {
     const { phrases } = this.#state;
     const next = Math.max(0, ...phrases.map((phrase) => phrase.id)) + 1;
-    const saved: Phrase = { id: id ?? next, name: name.trim() || `段落 ${id ?? next}`, notes };
-    const isKnown = phrases.some((phrase) => phrase.id === id);
-    this.#update(isKnown ? phrases.map((phrase) => (phrase.id === id ? saved : phrase)) : [...phrases, saved]);
+    const known = phrases.find((phrase) => phrase.id === id);
+    // 基底改了幾個音，和弦仍適用；小節數不同時就對不上了
+    const backing = known?.backing?.chords.length === barsOf(notes).length ? known.backing : undefined;
+    const saved: Phrase = { id: id ?? next, name: name.trim() || `段落 ${id ?? next}`, notes, ...(backing && { backing }) };
+    this.#update(known ? phrases.map((phrase) => (phrase.id === id ? saved : phrase)) : [...phrases, saved]);
+    return saved;
+  }
+
+  /** 加入匯入的基底；名稱相同的基底視為新版，直接取代。 */
+  import(base: Omit<Phrase, 'id'>): Phrase {
+    const { phrases } = this.#state;
+    const old = phrases.find(({ name, backing }) => backing && name === base.name);
+    const saved: Phrase = { ...base, id: old?.id ?? Math.max(0, ...phrases.map(({ id }) => id)) + 1 };
+    this.#update(old ? phrases.map((phrase) => (phrase === old ? saved : phrase)) : [...phrases, saved]);
     return saved;
   }
 

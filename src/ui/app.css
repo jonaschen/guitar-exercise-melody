@@ -498,6 +498,25 @@ form.phrase-row {
   font: inherit;
 }
 
+textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin: 4px 0 8px;
+  padding: 8px;
+  font: 0.875rem/1.5 ui-monospace, monospace;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+input[type='file'] {
+  max-width: 100%;
+  min-height: 44px;
+  font: inherit;
+}
+
 button.small {
   min-width: 44px;
 }
@@ -672,4 +691,15 @@ main:has(.fretboard) .score-line {
 .fretboard .key.playing::before {
   background: var(--amber);
   border-color: var(--amber);
+}
+
+input[type='file']::file-selector-button {
+  min-height: 44px;
+  margin-right: 12px;
+  padding: 0 16px;
+  font: inherit;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 10px;
 }

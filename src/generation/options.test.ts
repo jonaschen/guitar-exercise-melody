@@ -20,8 +20,8 @@ describe('optionsFor', () => {
     expect(optionsFor('blues', 'beginner')).toMatchObject({ keys: ['D', 'A', 'E'], barCounts: [12] });
   });
 
-  it('爵士、初階：調是 C、G、D，4、8 或 16 小節', () => {
-    expect(optionsFor('jazz', 'beginner')).toMatchObject({ keys: ['C', 'G', 'D'], barCounts: [4, 8, 16] });
+  it('爵士、初階：調是 C、G、D、A，4、8 或 16 小節', () => {
+    expect(optionsFor('jazz', 'beginner')).toMatchObject({ keys: ['C', 'G', 'D', 'A'], barCounts: [4, 8, 16] });
   });
 
   it('中階的速度是 60–140，調與長度和初階相同', () => {
@@ -88,7 +88,8 @@ describe('optionsFor', () => {
   it('和弦按法：初階只有開放，中階加上封閉；和弦色彩：流行三種，藍調與爵士固定七和弦', () => {
     expect(options.chordVoicings).toEqual(['open']);
     expect(options.chordColors).toEqual(['triad', 'seventh', 'added']);
-    expect(optionsFor('pop', 'intermediate', { chordVoicing: 'barre' }).chordColors).toEqual(['triad', 'seventh']); // 沒有按法
+    // 沒有加九的封閉按法時改用大三和弦
+    expect(optionsFor('pop', 'intermediate', { chordVoicing: 'barre' }).chordColors).toEqual(['triad', 'seventh', 'added']);
     expect(options.accompaniments).toEqual(['arpeggio', 'strum']);
     for (const genre of ['blues', 'jazz'] as const) {
       expect(optionsFor(genre, 'intermediate').accompaniments).toEqual(['strum']);
@@ -100,7 +101,7 @@ describe('optionsFor', () => {
     const keysWith = (level: 'beginner' | 'intermediate', chords: Parameters<typeof optionsFor>[2]) =>
       optionsFor('pop', level, chords).keys;
     expect(keysWith('beginner', { chordVoicing: 'open', chordColor: 'seventh' })).toEqual(['C', 'G', 'D', 'A']);
-    expect(keysWith('beginner', { chordVoicing: 'open', chordColor: 'added' })).toEqual(['C', 'G']);
+    expect(keysWith('beginner', { chordVoicing: 'open', chordColor: 'added' })).toEqual(['C', 'G', 'D', 'A']);
     expect(keysWith('intermediate', { chordVoicing: 'barre', chordColor: 'triad' })).toEqual(['C', 'G', 'D', 'A', 'E']);
     expect(keysWith('beginner', { chordVoicing: 'barre', chordColor: 'triad' })).toEqual(['G', 'D', 'A']);
     expect(optionsFor('blues', 'beginner', { chordVoicing: 'open', chordColor: 'triad' }).keys).toEqual(['D', 'A', 'E']);

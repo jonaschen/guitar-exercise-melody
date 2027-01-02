@@ -347,7 +347,7 @@ describe('generateExercise：流行、初階', () => {
   it('保留原本的設定與產生器版本', () => {
     const exercise = generate({ seed: 12 });
     expect(exercise.request).toEqual({ ...REQUEST, seed: 12 });
-    expect(exercise.generatorVersion).toBe('6');
+    expect(exercise.generatorVersion).toBe('7');
   });
 });
 
@@ -489,7 +489,7 @@ describe('generateExercise：無法產生', () => {
     ['藍調只有刷奏', { genre: 'blues' as const, key: 'E', barCount: 12, chordColor: 'seventh' as const, accompaniment: 'arpeggio' as const }, '伴奏'],
     ['藍調固定 12 小節', { genre: 'blues' as const, key: 'E', chordColor: 'seventh' as const }, '12'],
     ['藍調沒有開放按法的調', { genre: 'blues' as const, key: 'G', barCount: 12, chordColor: 'seventh' as const }, 'G'],
-    ['爵士沒有開放按法的調', { genre: 'jazz' as const, key: 'A', chordColor: 'seventh' as const }, 'A'],
+    ['爵士沒有開放按法的調', { genre: 'jazz' as const, key: 'E', chordColor: 'seventh' as const }, 'E'],
   ])('%s：回傳原因，不會丟出例外', (_name, change, mentioned) => {
     const result = generateExercise({ ...REQUEST, ...change });
     expect(result).toEqual({ ok: false, reason: expect.stringContaining(mentioned) as string });

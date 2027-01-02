@@ -1,4 +1,5 @@
-import { isComplete, lengthOf, MAX_PHRASE_BARS, obstacleTo, type Phrase, type PhraseNote } from '../../domain/phrase';
+import { CHORD_QUALITIES, type ChordQuality } from '../../domain/harmony';
+import { barsOf, isComplete, lengthOf, MAX_PHRASE_BARS, obstacleTo, type Phrase, type PhraseBacking, type PhraseNote } from '../../domain/phrase';
 import { BAR_TICKS } from '../../domain/time';
 
 export const STORAGE_KEY = 'guitar-exercise.phrases';
@@ -32,7 +33,23 @@ const isPhrase = (data: unknown): data is Phrase =>
   typeof data['name'] === 'string' &&
   Array.isArray(data['notes']) &&
   data['notes'].every(isNote) &&
-  canBeEntered(data['notes']);
+  canBeEntered(data['notes']) &&
+  (data['backing'] === undefined || isBacking(data['backing'], barsOf(data['notes']).length));
+
+const isBacking = (data: unknown, barCount: number): data is PhraseBacking =>
+  isObject(data) &&
+  ['pop', 'blues', 'jazz'].includes(data['genre'] as string) &&
+  ['arpeggio', 'strum'].includes(data['accompaniment'] as string) &&
+  typeof data['key'] === 'string' &&
+  Number.isInteger(data['tempo']) &&
+  Array.isArray(data['chords']) &&
+  data['chords'].length === barCount &&
+  data['chords'].every(isChord);
+
+const isChord = (data: unknown): boolean =>
+  isObject(data) &&
+  [1, 2, 3, 4, 5, 6, 7].includes(data['degree'] as number) &&
+  CHORD_QUALITIES.includes(data['quality'] as ChordQuality);
 
 const isNote = (data: unknown): data is PhraseNote =>
   isObject(data) && isValue(data['value']) && (data['pitch'] === null || isPitch(data['pitch']));

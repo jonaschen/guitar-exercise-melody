@@ -1,3 +1,5 @@
+import type { Accompaniment, GenreId } from './exercise';
+import type { DegreeChord } from './harmony';
 import { BAR_TICKS, durationOf, TICKS_PER_QUARTER, type NoteValue, type Tick } from './time';
 
 /** 簡譜的一個音，相對於主音，所以可以換到任何調。 */
@@ -20,10 +22,22 @@ export interface Phrase {
   id: number;
   name: string;
   notes: readonly PhraseNote[];
+  /** 匯入的基底才有 */
+  backing?: PhraseBacking;
+}
+
+/** 基底除了旋律，還指定和弦與適合的設定。 */
+export interface PhraseBacking {
+  genre: GenreId;
+  key: string;
+  tempo: number;
+  accompaniment: Accompaniment;
+  /** 每小節一個 */
+  chords: readonly DegreeChord[];
 }
 
 /** 一段最長幾小節。 */
-export const MAX_PHRASE_BARS = 8;
+export const MAX_PHRASE_BARS = 16;
 
 const SCALE_STEPS = [0, 2, 4, 5, 7, 9, 11];
 /** 十六分音符，也就是三連音以外最細的格線 */

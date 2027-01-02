@@ -1,0 +1,19 @@
+{
+  "format": "guitar-exercise-base",
+  "version": 1,
+  "name": "傍晚散步",
+  "genre": "pop",
+  "key": "G",
+  "tempo": 72,
+  "accompaniment": "arpeggio",
+  "bars": [
+    { "chord": "Gadd9", "melody": "3:4 5:8 3:8 2:4 1:4" },
+    { "chord": "Em7", "melody": "6,:4 1:8 2:8 3:2" },
+    { "chord": "Cadd9", "melody": "6:4 5:8 3:8 5:4 3:4" },
+    { "chord": "D", "melody": "2:4. 3:8 2:2" },
+    { "chord": "Gadd9", "melody": "3:4 5:8 3:8 2:4 1:4" },
+    { "chord": "Em7", "melody": "6,:4 1:8 2:8 3:4 5:4" },
+    { "chord": "Cadd9", "melody": "1':4 6:8 5:8 3:4 2:4" },
+    { "chord": "Gadd9", "melody": "3:8 2:8 1:2." }
+  ]
+}
